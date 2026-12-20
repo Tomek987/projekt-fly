@@ -1,0 +1,271 @@
+import { useMemo, useState } from 'react';
+import { EXERCISES, MOBILITY, TIPS, UNIT_PLAN, WARMUP } from '../../content/exercises';
+import { addDays, diffDays, formatDE, WEEKDAY_NAMES, type ISODate } from '../../domain/dates';
+import { stepGoal, wakeShiftPlan, wakeShiftTarget } from '../../domain/habits';
+import { dayKind, nextUnitAfter, phaseFor, prescribe, totalWeeks, unitForKind, weekNumber, type CContext } from '../../domain/plan';
+import { hasData } from '../../domain/progression';
+import type { DayLog, Exercise, ExerciseLog, MobilityExercise, Profile, Unit } from '../../domain/types';
+import { patchDay } from '../../data/db';
+import { Card, Check, Modal, NumField, Segments, Sketch, ThemedLogo, TimeField } from '../components/basics';
+import { ExerciseCard, repText } from '../components/ExerciseCard';
+import { cls, fmtThousands } from '../util';
+
+export const KIND_LABEL: Record<string, string> = { A: 'Einheit A', B: 'Einheit B', C: 'Einheit C', R: 'Ruhetag', S: 'Sonntag · Ruhetag', PREP: 'Vorbereitung', OFF: '' };
+
+export function makeCtx(logs: ExerciseLog[], days: Map<string, DayLog>): CContext {
+  const cDates = new Set(logs.filter((l) => l.unit === 'C' && hasData(l)).map((l) => l.date));
+  return { hasC: (d) => cDates.has(d), skipC: (d) => !!days.get(d)?.skipC };
+}
+
+/** Wiedereinstieg: bis 7 Tage nach dem letzten als „krank“ markierten Tag. */
+function isReentry(date: ISODate, days: Map<string, DayLog>): boolean {
+  if (days.get(date)?.sick) return false;
+  for (let i = 1; i <= 7; i++) if (days.get(addDays(date, -i))?.sick) return true;
+  return false;
+}
+
+export function DayPage({
+  profile, date, setDate, days, logs, today,
+}: {
+  profile: Profile; date: ISODate; setDate: (d: ISODate) => void; days: Map<string, DayLog>; logs: ExerciseLog[]; today: ISODate;
+}) {
+  const [info, setInfo] = useState<Exercise | MobilityExercise | null>(null);
+  const ctx = useMemo(() => makeCtx(logs, days), [logs, days]);
+  const kind = dayKind(profile, date, ctx);
+  const unit = unitForKind(kind);
+  const week = weekNumber(profile, date);
+  const phase = phaseFor(profile, date);
+  const day: DayLog = days.get(date) ?? { date };
+  const patch = (p: Partial<DayLog>) => patchDay(date, p);
+  const flags = { reentry: isReentry(date, days), badSleep: !!day.badSleep };
+  const next = nextUnitAfter(profile, date, ctx);
+  const tomorrowUnit = next && next.date === addDays(date, 1) ? next.unit : undefined;
+  const shiftPlan = profile.wakeNow && profile.wakeShiftStart ? wakeShiftPlan(profile.wakeShiftStart, profile.wakeNow, profile.wakeTraining) : [];
+  const shiftTarget = wakeShiftTarget(shiftPlan, date);
+  const inShift = shiftTarget !== undefined && date <= shiftPlan[shiftPlan.length - 1].date && diffDays(date, profile.week1) < 0;
+  const wakeTarget = inShift ? shiftTarget : unit ? profile.wakeTraining : profile.wakeOther;
+  const total = totalWeeks(profile);
+  const tip = TIPS[Math.abs(diffDays(date, '2027-01-01')) % TIPS.length];
+
+  const subtitle = [
+    WEEKDAY_NAMES[new Date(date + 'T12:00:00').getDay()],
+    week > 0 && week <= total ? `Woche ${week}` : undefined,
+    phase?.name,
+    KIND_LABEL[kind] || undefined,
+  ].filter(Boolean).join(' · ');
+
+  // C an einem flexiblen Tag: „heute doch Ruhetag“ anbieten, wenn noch nichts eingetragen ist
+  const cFlexible = kind === 'C' && profile.days.C.length > 1 && !ctx.hasC(date);
+  const canSkipToRest = (kind === 'R' || kind === 'S') && day.skipC;
+
+  return (
+    <div className="page">
+      <header className="day-head">
+        <div className="day-head-top">
+          <ThemedLogo height={22} />
+          {date !== today && <button type="button" className="chip" onClick={() => setDate(today)}>Heute</button>}
+        </div>
+        <div className="day-nav">
+          <button type="button" className="nav-arrow" onClick={() => setDate(addDays(date, -1))} aria-label="Vorheriger Tag">‹</button>
+          <div className="day-title">
+            <h1>{formatDE(date)}</h1>
+            <div className="day-sub">{subtitle}</div>
+          </div>
+          <button type="button" className="nav-arrow" onClick={() => setDate(addDays(date, 1))} aria-label="Nächster Tag">›</button>
+        </div>
+        {unit && <div className="unit-banner"><span className="unit-letter">{unit}</span>{UNIT_PLAN[unit].title}</div>}
+        {phase?.deload && <div className="info red">Deload-Woche: 2 Sätze, ca. 40 % weniger Gewicht. Erholung ist Training.</div>}
+        {flags.reentry && unit && <div className="info">Wiedereinstieg nach Krankheit: diese Woche nur 2 Sätze.</div>}
+      </header>
+
+      {kind === 'OFF' && diffDays(date, profile.bookStart) < 0 && (
+        <Card title="Noch vor dem Start">
+          <p>Dein Buch beginnt am <b>{formatDE(profile.bookStart)}</b>, das erste Training ist in Woche 1 ab {formatDE(profile.week1)}.</p>
+          <p className="big-count">noch {diffDays(profile.bookStart, date)} Tage</p>
+        </Card>
+      )}
+      {kind === 'OFF' && diffDays(date, profile.goalDate) > 0 && (
+        <Card title="Zieldatum erreicht">
+          <p>Dein Plan lief bis zum {formatDE(profile.goalDate)}. Stark, dass du bis hierher geflogen bist!</p>
+        </Card>
+      )}
+
+      {inShift && (
+        <Card title="Umstellung Aufstehzeit">
+          <p>Heute aufstehen um <b className="red-text">{shiftTarget}</b>. Alle 2 Tage 30 Min. früher – bis {profile.wakeTraining}.</p>
+        </Card>
+      )}
+
+      {kind === 'PREP' && (
+        <Card title="Vorbereitungstag">
+          <ul className="plain">
+            <li>Trainingssachen, Schloss und Wasserflasche bereitlegen.</li>
+            <li>Gym-Weg und Öffnungszeiten checken, Geräte anschauen.</li>
+            <li>Eiweiß-Frühstück für den ersten Trainingstag einplanen.</li>
+            <li>Startgewicht und Maße notieren.</li>
+          </ul>
+        </Card>
+      )}
+
+      {unit && phase && (
+        <>
+          <Card title="Wie geht's dir heute?">
+            <div className="flag-row">
+              <Check checked={!!day.badSleep} onChange={(v) => patch({ badSleep: v })}>Schlecht geschlafen</Check>
+              <Check checked={!!day.sick} onChange={(v) => patch({ sick: v })}>Krank</Check>
+            </div>
+            {day.badSleep && <p className="hint">Trotzdem trainieren – aber mit Ziel-Reserve 3 (3 Wdh. im Tank lassen).</p>}
+            {day.sick && <p className="hint">Heute pausieren. Wenn du wieder fit bist, steigst du eine Woche mit 2 Sätzen ein.</p>}
+            {cFlexible && (
+              <button type="button" className="btn-outline" onClick={() => patch({ skipC: true })}>
+                Heute Ruhetag – Einheit C an einem anderen Tag
+              </button>
+            )}
+          </Card>
+
+          {!day.sick && (
+            <>
+              <Card title="1 · Aufwärmen (10 Min.)">
+                {WARMUP.map((w) => (
+                  <Check key={w.id} checked={!!day.warmup?.[w.id]} onChange={(v) => patch({ warmup: { ...day.warmup, [w.id]: v } })}>{w.text}</Check>
+                ))}
+              </Card>
+
+              <h2 className="section-title">2 · Krafttraining</h2>
+              <p className="section-hint">Pausen 1,5–2,5 Min. · Tipp auf die Zeichnung für Details</p>
+              {UNIT_PLAN[unit].exercises.map((id) => {
+                const ex = EXERCISES[id];
+                const history = logs.filter((l) => l.exerciseId === id);
+                const log = logs.find((l) => l.key === `${date}|${id}`);
+                return (
+                  <ExerciseCard
+                    key={id} ex={ex} unit={unit} date={date} week={week} phase={phase}
+                    pr={prescribe(ex, phase, flags)} history={history} log={log} pauseSec={120} onShowInfo={setInfo}
+                  />
+                );
+              })}
+
+              <Card title="3 · Stepper (15 Min.)">
+                <ul className="plain small">
+                  <li>locker bis mittel – Sprechen muss möglich sein</li>
+                  <li><b>nicht auf die Griffe stützen</b></li>
+                  {unit === 'A' && <li className="red-text">Heute nach dem Beintag: niedrigere Stufe</li>}
+                </ul>
+                <div className="row2">
+                  <NumField label="Stufe" value={day.stepperLevel} onChange={(v) => patch({ stepperLevel: v })} decimal={false} className="big" />
+                  <Check checked={!!day.stepperDone} onChange={(v) => patch({ stepperDone: v })}>15 Min. geschafft</Check>
+                </div>
+              </Card>
+            </>
+          )}
+        </>
+      )}
+
+      {(kind === 'R' || kind === 'S' || kind === 'PREP') && (
+        <Card title="Morgen-Mobility (ca. 8 Min.)">
+          {MOBILITY.map((m) => (
+            <div key={m.id} className={cls('mob', day.mobility?.[m.id] && 'done')}>
+              <Sketch name={m.sketch} size={72} onClick={() => setInfo(m)} alt={`${m.name} – Details`} />
+              <div className="mob-text">
+                <div className="mob-name">{m.name} <span className="dose">{m.dose}</span></div>
+                <div className="gym">{m.gymName}</div>
+                <div className="mob-desc">{m.description}</div>
+              </div>
+              <label className={cls('mob-check', day.mobility?.[m.id] && 'on')}>
+                <input type="checkbox" checked={!!day.mobility?.[m.id]} onChange={(e) => patch({ mobility: { ...day.mobility, [m.id]: e.target.checked } })} />
+                <span>{day.mobility?.[m.id] ? '✓' : ''}</span>
+              </label>
+            </div>
+          ))}
+          <TimeField label="Geschafft um" value={day.mobilityDoneAt} onChange={(v) => patch({ mobilityDoneAt: v })} />
+          {canSkipToRest && (
+            <button type="button" className="btn-outline" onClick={() => patch({ skipC: false })}>Doch heute Einheit C trainieren</button>
+          )}
+        </Card>
+      )}
+
+      {kind !== 'OFF' && (
+        <Card title="Tages-Tracking">
+          <div className="grid2">
+            <TimeField label="Aufgestanden um" hint={wakeTarget ? `Ziel ${wakeTarget}` : undefined} value={day.wokeAt} onChange={(v) => patch({ wokeAt: v })} />
+            <NumField label="Gewicht morgens" unit="kg" value={day.weight} onChange={(v) => patch({ weight: v })} />
+            <NumField label={`Schritte · Ziel ${fmtThousands(stepGoal(week))}`} value={day.steps} onChange={(v) => patch({ steps: v })} decimal={false} />
+            <NumField label="Schlaf" unit="h" value={day.sleepH} onChange={(v) => patch({ sleepH: v })} />
+          </div>
+          {unit && (
+            <div className="grid2">
+              <NumField label="kcal (optional)" value={day.kcal} onChange={(v) => patch({ kcal: v })} decimal={false} />
+              <NumField label="Eiweiß (optional)" unit="g" value={day.proteinG} onChange={(v) => patch({ proteinG: v })} decimal={false} />
+            </div>
+          )}
+          {!unit && (
+            <>
+              <div className="field-label">Energie</div>
+              <Segments options={[1, 2, 3, 4, 5]} value={day.energy} onChange={(v) => patch({ energy: v })} />
+              <Check checked={!!day.proteinOk} onChange={(v) => patch({ proteinOk: v })}>Eiweiß-Ziel erreicht{profile.protein ? ` (${profile.protein} g)` : ''}</Check>
+              <Check checked={!!day.bedOk} onChange={(v) => patch({ bedOk: v })}>Im Bett um {profile.bedTime}</Check>
+              <div className="grid2">
+                <NumField label="kcal (optional)" value={day.kcal} onChange={(v) => patch({ kcal: v })} decimal={false} />
+                <NumField label="Eiweiß (optional)" unit="g" value={day.proteinG} onChange={(v) => patch({ proteinG: v })} decimal={false} />
+              </div>
+              <label className="field">
+                <span className="field-label">Notizen</span>
+                <textarea rows={3} value={day.notes ?? ''} onChange={(e) => patch({ notes: e.target.value })} />
+              </label>
+            </>
+          )}
+        </Card>
+      )}
+
+      {kind === 'S' && (
+        <Card title="Cardio (optional)">
+          <Segments options={['Stepper', 'Spaziergang', 'Rad']} value={day.cardioType} onChange={(v) => patch({ cardioType: v })} />
+          <NumField label="Dauer" unit="Min." value={day.cardioMin} onChange={(v) => patch({ cardioMin: v })} decimal={false} />
+          <p className="muted small">Der Sonntags-Check-in mit Wochenschnitt, Maßen und Fotos kommt im nächsten Schritt (Etappe 3).</p>
+        </Card>
+      )}
+
+      {kind !== 'OFF' && !unit && (
+        <Card title="Fokus des Tages" className="tip">
+          <p className="tip-text">{tip}</p>
+        </Card>
+      )}
+
+      {tomorrowUnit && kind !== 'OFF' && (
+        <Card title={`Morgen: Einheit ${tomorrowUnit}`}>
+          <p className="muted">{UNIT_PLAN[tomorrowUnit].title} · Aufstehen {profile.wakeTraining}</p>
+          <Check checked={!!day.bagPacked} onChange={(v) => patch({ bagPacked: v })}>Sporttasche gepackt</Check>
+          <Check checked={!!day.breakfastReady} onChange={(v) => patch({ breakfastReady: v })}>Frühstück vorbereitet</Check>
+        </Card>
+      )}
+
+      <InfoModal item={info} onClose={() => setInfo(null)} />
+    </div>
+  );
+}
+
+function InfoModal({ item, onClose }: { item: Exercise | MobilityExercise | null; onClose: () => void }) {
+  if (!item) return null;
+  const isTraining = 'repMin' in item;
+  return (
+    <Modal open onClose={onClose} title={item.name}>
+      <div className="info-sketch"><Sketch name={item.sketch} size={240} /></div>
+      <div className="gym center">{item.gymName}</div>
+      {isTraining ? (
+        <>
+          <p className="center"><b>{repText(item, item.sets)}</b> · Steigerung {item.step ? `${String(item.step).replace('.', ',')} kg` : 'über Wiederholungen'}</p>
+          <p><b>Darauf achten:</b> {item.cue}</p>
+          {item.mode === 'assisted' && <p className="hint">Bei der Klimmzug-Maschine trägst du das Gegengewicht ein. Weniger kg = schwerer = Fortschritt.</p>}
+        </>
+      ) : (
+        <>
+          <p className="center"><b>{item.dose}</b></p>
+          <p>{item.description}</p>
+        </>
+      )}
+      <p className="muted small">Die ausführliche Übungsbibliothek (Schritte, typische Fehler, Muskeln) folgt in Etappe 4.</p>
+    </Modal>
+  );
+}
+
+export type { Unit };

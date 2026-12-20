@@ -1,0 +1,21 @@
+# Projekt FLY
+
+Dein Trainings- und Gewohnheitsbuch als Web-App für den Home-Bildschirm.
+Läuft komplett offline, alle Daten bleiben nur auf deinem Gerät.
+
+**App öffnen:** https://tomek987.github.io/projekt-fly/
+(in Safari öffnen → Teilen → „Zum Home-Bildschirm“)
+
+## Stand
+- Etappe 1 – Fundament: Onboarding, Plan-Generator (Datum → Woche → Phase → Einheit → Übungen), lokale Datenbank
+- Etappe 2 – Heute-Ansicht: Trainingstag mit Aufwärmen, Eingabe, Steigerungsvorschlag, Pause-Timer, Stepper;
+  Ruhetag mit Morgen-Mobility und Tracking; Buch-Ansicht zum Blättern
+
+## Für Entwickler
+```
+npm install
+npm test        # Logik-Tests (Plan, Phasen, Steigerung, Deload, Schritte, Umstellung, Ernährung)
+npm run dev     # lokal starten
+npm run build   # Ordner dist/ für GitHub Pages
+```
+Aufbau: `src/domain` (reine Logik), `src/content` (Übungen, Texte als Daten), `src/data` (IndexedDB), `src/ui` (Oberfläche).
