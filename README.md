@@ -10,6 +10,8 @@ Läuft komplett offline, alle Daten bleiben nur auf deinem Gerät.
 - Etappe 1 – Fundament: Onboarding, Plan-Generator (Datum → Woche → Phase → Einheit → Übungen), lokale Datenbank
 - Etappe 2 – Heute-Ansicht: Trainingstag mit Aufwärmen, Eingabe, Steigerungsvorschlag, Pause-Timer, Stepper;
   Ruhetag mit Morgen-Mobility und Tracking; Buch-Ansicht zum Blättern
+- Gym-Modus (eine Übung pro Bildschirm), Geräte-Einstellungen pro Übung, Scheiben-Rechner
+- Übungskatalog (59 Übungen) mit eigenem Plan: tauschen, ergänzen, Reihenfolge ändern
 
 ## Für Entwickler
 ```

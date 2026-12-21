@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { Phase, Prescription } from '../../domain/plan';
 import { fmt, lastTime, suggestDecision, suggestToday } from '../../domain/progression';
-import type { Decision, Exercise, ExerciseLog, SetEntry, Unit } from '../../domain/types';
+import type { Decision, Exercise, ExerciseLog, ExerciseSettings, SetEntry, Unit } from '../../domain/types';
+import { PlateInfo } from './Plates';
+import { SettingsSheet } from './SettingsSheet';
 import { formatDE } from '../../domain/dates';
 import { db } from '../../data/db';
 import { Check, Modal, NumField, Sketch } from './basics';
@@ -13,7 +15,7 @@ const ARROW_TEXT: Record<Decision, string> = { up: 'mehr Gewicht', same: 'gleich
 
 export function repText(ex: Exercise, sets: number): string {
   const reps = ex.repMin === ex.repMax ? `${ex.repMin}` : `${ex.repMin}–${ex.repMax}`;
-  return `${sets} × ${reps}${ex.perSide ? ` / ${ex.perSide}` : ''}`;
+  return `${sets} × ${reps}${ex.repUnit ? ` ${ex.repUnit}` : ''}${ex.perSide ? ` / ${ex.perSide}` : ''}`;
 }
 
 function setsText(ex: Exercise, sets: SetEntry[]): string {
@@ -24,13 +26,17 @@ function setsText(ex: Exercise, sets: SetEntry[]): string {
 }
 
 export function ExerciseCard({
-  ex, unit, date, week, phase, pr, history, log, pauseSec, onShowInfo,
+  ex, base, settings, plates, unit, date, week, phase, pr, history, log, pauseSec, onShowInfo, onSwap, variant,
 }: {
-  ex: Exercise; unit: Unit; date: string; week: number; phase: Phase; pr: Prescription;
+  ex: Exercise; base: Exercise; settings?: ExerciseSettings; plates?: number[];
+  unit: Unit; date: string; week: number; phase: Phase; pr: Prescription;
   history: ExerciseLog[]; log?: ExerciseLog; pauseSec: number; onShowInfo: (ex: Exercise) => void;
+  onSwap?: (ex: Exercise) => void; variant?: 'gym';
 }) {
   const timer = useTimer();
   const [painInfo, setPainInfo] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const machine = (settings?.machine ?? []).filter((m) => m.name || m.value);
   const last = useMemo(() => lastTime(history, date), [history, date]);
   const sug = useMemo(() => suggestToday(ex, history, date, phase.deload), [ex, history, date, phase.deload]);
   const totalRows = pr.sets + pr.locked;
@@ -60,9 +66,9 @@ export function ExerciseCard({
   const current = log?.decision ?? log?.suggested;
 
   return (
-    <article className="ex-card">
+    <article className={cls('ex-card', variant === 'gym' && 'gym-card')}>
       <div className="ex-top">
-        <Sketch name={ex.sketch} size={92} onClick={() => onShowInfo(ex)} alt={`${ex.name} – Details`} />
+        <Sketch name={ex.sketch} size={variant === 'gym' ? 120 : 92} onClick={() => onShowInfo(ex)} alt={`${ex.name} – Details`} />
         <div className="ex-title">
           <h3>{ex.name}</h3>
           <div className="gym">{ex.gymName}</div>
@@ -73,6 +79,16 @@ export function ExerciseCard({
           </div>
         </div>
       </div>
+
+      <button type="button" className="machine-line" onClick={() => setShowSettings(true)}>
+        <span className="gear">⚙</span>
+        {machine.length > 0 ? (
+          <span>{machine.map((m) => <span key={m.name} className="mset"><span className="muted">{m.name}</span> <b>{m.value || '–'}</b></span>)}</span>
+        ) : (
+          <span className="muted">Geräte-Einstellungen notieren</span>
+        )}
+      </button>
+      {settings?.note && <div className="ex-note">{settings.note}</div>}
 
       <div className="last">
         <span className="last-label">Letztes Mal</span>
@@ -95,12 +111,13 @@ export function ExerciseCard({
           <button type="button" className="btn-red small" onClick={takeSuggestion}>Übernehmen</button>
         )}
       </div>
+      {withKg && <PlateInfo ex={base} settings={settings} kg={sets.find((x) => x.kg !== undefined)?.kg ?? sug.kg} plates={plates} />}
 
       <div className={cls('sets', !withKg && 'bw')}>
         <div className="set-row head">
           <span>Satz</span>
           {withKg && <span>{ex.mode === 'assisted' ? 'Hilfe kg' : 'kg'}</span>}
-          <span>Wdh.</span>
+          <span>{ex.repUnit ?? 'Wdh.'}</span>
           <span />
         </div>
         {sets.map((s, i) => {
@@ -167,6 +184,11 @@ export function ExerciseCard({
           Schmerz markiert: Übung heute auslassen oder tauschen. Hält der Schmerz an, lass es ärztlich abklären.
         </div>
       )}
+      <div className="ex-actions">
+        <button type="button" className="mini-btn" onClick={() => setShowSettings(true)}>⚙ Einstellungen</button>
+        {onSwap && <button type="button" className="mini-btn" onClick={() => onSwap(ex)}>⇄ Tauschen</button>}
+      </div>
+      <SettingsSheet ex={ex} base={base} settings={settings} open={showSettings} onClose={() => setShowSettings(false)} />
       <Modal open={painInfo} onClose={() => setPainInfo(false)} title="Bei Schmerzen">
         <p>Schmerz ist ein Stoppsignal – nicht durchziehen.</p>
         <ul>

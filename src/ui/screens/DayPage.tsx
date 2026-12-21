@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
-import { EXERCISES, MOBILITY, TIPS, UNIT_PLAN, WARMUP } from '../../content/exercises';
+import { EQUIPMENT_LABEL, EXERCISES, MOBILITY, TIPS, UNIT_PLAN, WARMUP } from '../../content/exercises';
+import { effectiveExercise, exercisesForDay } from '../../domain/planConfig';
+import { GymMode } from '../components/GymMode';
+import { SwapPicker } from './Catalog';
 import { addDays, diffDays, formatDE, WEEKDAY_NAMES, type ISODate } from '../../domain/dates';
 import { stepGoal, wakeShiftPlan, wakeShiftTarget } from '../../domain/habits';
 import { dayKind, nextUnitAfter, phaseFor, prescribe, totalWeeks, unitForKind, weekNumber, type CContext } from '../../domain/plan';
 import { hasData } from '../../domain/progression';
-import type { DayLog, Exercise, ExerciseLog, MobilityExercise, Profile, Unit } from '../../domain/types';
+import type { DayLog, Exercise, ExerciseLog, ExerciseSettings, MobilityExercise, PlanOverride, Profile, Unit } from '../../domain/types';
 import { patchDay } from '../../data/db';
 import { Card, Check, Modal, NumField, Segments, Sketch, ThemedLogo, TimeField } from '../components/basics';
 import { ExerciseCard, repText } from '../components/ExerciseCard';
@@ -25,11 +28,14 @@ function isReentry(date: ISODate, days: Map<string, DayLog>): boolean {
 }
 
 export function DayPage({
-  profile, date, setDate, days, logs, today,
+  profile, date, setDate, days, logs, today, overrides, settings,
 }: {
   profile: Profile; date: ISODate; setDate: (d: ISODate) => void; days: Map<string, DayLog>; logs: ExerciseLog[]; today: ISODate;
+  overrides: PlanOverride[]; settings: Map<string, ExerciseSettings>;
 }) {
   const [info, setInfo] = useState<Exercise | MobilityExercise | null>(null);
+  const [gym, setGym] = useState(false);
+  const [swap, setSwap] = useState<Exercise | null>(null);
   const ctx = useMemo(() => makeCtx(logs, days), [logs, days]);
   const kind = dayKind(profile, date, ctx);
   const unit = unitForKind(kind);
@@ -57,6 +63,20 @@ export function DayPage({
   // C an einem flexiblen Tag: „heute doch Ruhetag“ anbieten, wenn noch nichts eingetragen ist
   const cFlexible = kind === 'C' && profile.days.C.length > 1 && !ctx.hasC(date);
   const canSkipToRest = (kind === 'R' || kind === 'S') && day.skipC;
+
+  const dayIds = unit ? exercisesForDay(unit, date, overrides, logs) : [];
+  function renderCard(id: string, variant?: 'gym') {
+    if (!unit || !phase) return null;
+    const base = EXERCISES[id];
+    const ex = effectiveExercise(id, settings.get(id))!;
+    return (
+      <ExerciseCard
+        key={id} ex={ex} base={base} settings={settings.get(id)} plates={profile.plates} unit={unit} date={date} week={week} phase={phase}
+        pr={prescribe(ex, phase, flags)} history={logs.filter((l) => l.exerciseId === id)} log={logs.find((l) => l.key === `${date}|${id}`)}
+        pauseSec={120} onShowInfo={setInfo} onSwap={setSwap} variant={variant}
+      />
+    );
+  }
 
   return (
     <div className="page">
@@ -133,17 +153,8 @@ export function DayPage({
 
               <h2 className="section-title">2 · Krafttraining</h2>
               <p className="section-hint">Pausen 1,5–2,5 Min. · Tipp auf die Zeichnung für Details</p>
-              {UNIT_PLAN[unit].exercises.map((id) => {
-                const ex = EXERCISES[id];
-                const history = logs.filter((l) => l.exerciseId === id);
-                const log = logs.find((l) => l.key === `${date}|${id}`);
-                return (
-                  <ExerciseCard
-                    key={id} ex={ex} unit={unit} date={date} week={week} phase={phase}
-                    pr={prescribe(ex, phase, flags)} history={history} log={log} pauseSec={120} onShowInfo={setInfo}
-                  />
-                );
-              })}
+              <button type="button" className="btn-red gym-start" onClick={() => setGym(true)}>▶ Gym-Modus starten</button>
+              {dayIds.map((id) => renderCard(id))}
 
               <Card title="3 · Stepper (15 Min.)">
                 <ul className="plain small">
@@ -239,7 +250,23 @@ export function DayPage({
         </Card>
       )}
 
-      <InfoModal item={info} onClose={() => setInfo(null)} />
+      {gym && unit && (
+        <GymMode
+          titles={dayIds.map((id) => EXERCISES[id].name)}
+          render={(i) => renderCard(dayIds[i], 'gym')}
+          onClose={() => setGym(false)}
+          done={
+            <div className="gym-done">
+              <div className="big-check">✓</div>
+              <h2>Krafttraining geschafft!</h2>
+              <p>Jetzt noch <b>15 Min. Stepper</b> – locker bis mittel, nicht auf die Griffe stützen{unit === 'A' ? ', heute niedrigere Stufe' : ''}.</p>
+              <button type="button" className="btn-red" onClick={() => setGym(false)}>Zurück zur Tagesseite</button>
+            </div>
+          }
+        />
+      )}
+      {swap && unit && <SwapPicker unit={unit} current={swap} overrides={overrides} onClose={() => setSwap(null)} />}
+      {info && <InfoModal item={info} onClose={() => setInfo(null)} />}
     </div>
   );
 }
@@ -254,6 +281,7 @@ function InfoModal({ item, onClose }: { item: Exercise | MobilityExercise | null
       {isTraining ? (
         <>
           <p className="center"><b>{repText(item, item.sets)}</b> · Steigerung {item.step ? `${String(item.step).replace('.', ',')} kg` : 'über Wiederholungen'}</p>
+          <p><b>Trainiert:</b> {item.muscles} · {EQUIPMENT_LABEL[item.equipment]}</p>
           <p><b>Darauf achten:</b> {item.cue}</p>
           {item.mode === 'assisted' && <p className="hint">Bei der Klimmzug-Maschine trägst du das Gegengewicht ein. Weniger kg = schwerer = Fortschritt.</p>}
         </>
@@ -263,7 +291,7 @@ function InfoModal({ item, onClose }: { item: Exercise | MobilityExercise | null
           <p>{item.description}</p>
         </>
       )}
-      <p className="muted small">Die ausführliche Übungsbibliothek (Schritte, typische Fehler, Muskeln) folgt in Etappe 4.</p>
+      <p className="muted small">Mehr Übungen und Tauschen: Reiter „Übungen“.</p>
     </Modal>
   );
 }

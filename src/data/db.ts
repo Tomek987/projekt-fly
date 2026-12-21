@@ -1,11 +1,13 @@
 import Dexie, { type Table } from 'dexie';
-import type { DayLog, ExerciseLog, Profile } from '../domain/types';
+import type { DayLog, ExerciseLog, ExerciseSettings, PlanOverride, Profile } from '../domain/types';
 
 /** Lokale Datenbank im Browser (IndexedDB). Nichts verlässt das Gerät. */
 export class FlyDB extends Dexie {
   profile!: Table<Profile, string>;
   days!: Table<DayLog, string>;
   logs!: Table<ExerciseLog, string>;
+  exSettings!: Table<ExerciseSettings, string>;
+  plan!: Table<PlanOverride, string>;
 
   constructor() {
     super('projekt-fly');
@@ -13,6 +15,11 @@ export class FlyDB extends Dexie {
       profile: 'id',
       days: 'date',
       logs: 'key, date, exerciseId, unit, [exerciseId+date]',
+    });
+    // Version 2: Geräte-Einstellungen pro Übung und eigener Trainingsplan
+    this.version(2).stores({
+      exSettings: 'exerciseId',
+      plan: 'unit',
     });
   }
 }
@@ -43,6 +50,8 @@ export interface Backup {
   profile: Profile[];
   days: DayLog[];
   logs: ExerciseLog[];
+  exSettings?: ExerciseSettings[];
+  plan?: PlanOverride[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -53,13 +62,17 @@ export async function exportBackup(): Promise<Backup> {
     profile: await db.profile.toArray(),
     days: await db.days.toArray(),
     logs: await db.logs.toArray(),
+    exSettings: await db.exSettings.toArray(),
+    plan: await db.plan.toArray(),
   };
 }
 
 export async function importBackup(b: Backup): Promise<void> {
   if (b?.app !== 'projekt-fly') throw new Error('Das ist keine Projekt-FLY-Sicherung.');
-  await db.transaction('rw', db.profile, db.days, db.logs, async () => {
-    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear()]);
+  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan], async () => {
+    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear()]);
+    await db.exSettings.bulkPut(b.exSettings ?? []);
+    await db.plan.bulkPut(b.plan ?? []);
     await db.profile.bulkPut(b.profile ?? []);
     await db.days.bulkPut(b.days ?? []);
     await db.logs.bulkPut(b.logs ?? []);
@@ -67,7 +80,14 @@ export async function importBackup(b: Backup): Promise<void> {
 }
 
 export async function resetAll(): Promise<void> {
-  await db.transaction('rw', db.profile, db.days, db.logs, async () => {
-    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear()]);
+  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan], async () => {
+    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear()]);
+  });
+}
+
+export async function patchSettings(exerciseId: string, patch: Partial<ExerciseSettings>): Promise<void> {
+  await db.transaction('rw', db.exSettings, async () => {
+    const cur = (await db.exSettings.get(exerciseId)) ?? { exerciseId };
+    await db.exSettings.put({ ...cur, ...patch, exerciseId });
   });
 }

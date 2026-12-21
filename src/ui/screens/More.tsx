@@ -7,9 +7,17 @@ import { db, exportBackup, importBackup, resetAll, type Backup } from '../../dat
 import { Card, NumField } from '../components/basics';
 import { HomeScreenHint } from '../components/HomeScreenHint';
 import { isStandalone } from '../env';
+import { Help } from './Help';
+import { DEFAULT_PLATES } from '../../domain/plates';
+import { PlateInfo } from '../components/Plates';
+import { EXERCISES } from '../../content/exercises';
+import { cls } from '../util';
 
 export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
   const [msg, setMsg] = useState<string>();
+  const [page, setPage] = useState<'menu' | 'hilfe'>('menu');
+  const [calcKg, setCalcKg] = useState<number | undefined>(60);
+  const plates = profile.plates ?? DEFAULT_PLATES;
   const [persisted, setPersisted] = useState<boolean>();
   const [counts, setCounts] = useState<string>();
   useEffect(() => {
@@ -54,9 +62,24 @@ export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void
     }
   }
 
+  if (page === 'hilfe') {
+    return (
+      <div>
+        <div className="page back-row"><button type="button" className="chip" onClick={() => setPage('menu')}>‹ Zurück zum Menü</button></div>
+        <Help />
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <h1 className="page-title">Mehr</h1>
+
+      <button type="button" className="menu-item" onClick={() => setPage('hilfe')}>
+        <span className="menu-icon">?</span>
+        <span><b>Legende & Hilfe</b><span className="muted small"> · Symbole, Pfeile, Reserve, Deload, Beispiel</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
 
       <Card title="Dein Ziel" right={<button type="button" className="chip" onClick={onEdit}>Bearbeiten</button>}>
         <div className="kv">
@@ -79,6 +102,21 @@ export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void
           <NumField label="Kohlenhydrate" unit="g" value={profile.carbs} onChange={(v) => upd({ carbs: v })} decimal={false} />
         </div>
         <p className="muted small">Berechnet nach Mifflin-St Jeor × 1,45 − 450 kcal. Eiweiß 1,8 g pro kg Zielgewicht. Du kannst die Werte frei ändern.</p>
+      </Card>
+
+      <Card title="Scheiben-Rechner">
+        <p className="small">Welche Scheiben hat dein Gym? Antippen zum An- und Abwählen.</p>
+        <div className="segments">
+          {[25, 20, 15, 10, 5, 2.5, 1.25, 0.5].map((p) => (
+            <button key={p} type="button" className={cls('seg', plates.includes(p) && 'on')}
+              onClick={() => upd({ plates: plates.includes(p) ? plates.filter((x) => x !== p) : [...plates, p].sort((a, b) => b - a) })}>
+              {String(p).replace('.', ',')}
+            </button>
+          ))}
+        </div>
+        <NumField label="Ausprobieren: Gesamtgewicht mit Langhantel (20 kg)" unit="kg" value={calcKg} onChange={setCalcKg} />
+        <PlateInfo ex={EXERCISES.kniebeuge} kg={calcKg} plates={plates} />
+        <p className="muted small">Pro Übung stellst du unter ⚙ ein, ob Langhantel, Maschine mit Scheiben, Steckgewicht oder Kurzhanteln.</p>
       </Card>
 
       <Card title="Phasenplan">

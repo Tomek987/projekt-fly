@@ -94,9 +94,9 @@ export function TimeField({ value, onChange, label, hint }: { value?: string; on
   );
 }
 
-export function Segments<T extends string | number>({ options, value, onChange, render }: { options: T[]; value: T | undefined; onChange: (v: T | undefined) => void; render?: (v: T) => ReactNode }) {
+export function Segments<T extends string | number>({ options, value, onChange, render, className }: { options: T[]; value: T | undefined; onChange: (v: T | undefined) => void; render?: (v: T) => ReactNode; className?: string }) {
   return (
-    <div className="segments">
+    <div className={cls('segments', className)}>
       {options.map((o) => (
         <button key={String(o)} type="button" className={cls('seg', value === o && 'on')} onClick={() => onChange(value === o ? undefined : o)}>
           {render ? render(o) : String(o)}

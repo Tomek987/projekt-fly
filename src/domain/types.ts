@@ -5,6 +5,10 @@ export type DayKind = Unit | 'R' | 'S' | 'PREP' | 'OFF';
 export type Decision = 'up' | 'same' | 'down';
 /** weight: normales Gewicht; assisted: Gegengewicht (weniger = schwerer); bodyweight: nur Wiederholungen */
 export type LoadMode = 'weight' | 'assisted' | 'bodyweight';
+export type Pattern = 'po' | 'beine' | 'ziehen' | 'druecken' | 'arme' | 'rumpf';
+export type Equipment = 'maschine' | 'kabel' | 'kurzhantel' | 'langhantel' | 'koerper';
+/** Wie das Gewicht aufgelegt wird – wichtig für den Scheiben-Rechner */
+export type LoadType = 'steck' | 'stange' | 'scheiben' | 'kurzhantel' | 'keins';
 
 export interface Exercise {
   id: string;
@@ -18,9 +22,14 @@ export interface Exercise {
   step: number;
   mode: LoadMode;
   sketch: string;
-  /** Kategorie für Prinzipien-Check */
-  pattern: 'po' | 'beine' | 'ziehen' | 'druecken' | 'rumpf';
+  /** Kategorie für Prinzipien-Check und „gleicher Effekt“ beim Tauschen */
+  pattern: Pattern;
+  equipment: Equipment;
+  /** trainierte Muskeln, kurz */
+  muscles: string;
   cue: string;
+  /** Einheit der Wiederholungen, z. B. „Sek.“ beim Unterarmstütz (Standard: Wdh.) */
+  repUnit?: string;
 }
 
 export interface MobilityExercise {
@@ -58,6 +67,8 @@ export interface Profile {
   protein?: number;
   fat?: number;
   carbs?: number;
+  /** verfügbare Hantelscheiben im Gym (kg) */
+  plates?: number[];
   createdAt: number;
 }
 
@@ -109,4 +120,25 @@ export interface DayLog {
   sick?: boolean;
   /** an einem C-Tag bewusst Ruhetag gewählt */
   skipC?: boolean;
+}
+
+/** Persönliche Einstellungen pro Übung (Gerät, Vorgaben) */
+export interface ExerciseSettings {
+  exerciseId: string;
+  /** z. B. Sitz 4, Polster 6 */
+  machine?: { name: string; value: string }[];
+  note?: string;
+  loadType?: LoadType;
+  /** Leergewicht der Stange bzw. des Schlittens */
+  emptyKg?: number;
+  sets?: number;
+  repMin?: number;
+  repMax?: number;
+  step?: number;
+}
+
+/** Eigener Plan pro Einheit (überschreibt den Standard) */
+export interface PlanOverride {
+  unit: Unit;
+  exercises: string[];
 }
