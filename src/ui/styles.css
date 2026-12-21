@@ -272,3 +272,11 @@ ul.plain li, ol.plain li { margin: 4px 0; }
 .welcome { text-align: center; padding-top: 10vh; }
 .welcome h1 { font-size: 30px; margin: 24px 0 12px; }
 .summary-box { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--red); border-radius: 12px; display: grid; gap: 6px; }
+
+/* Hinweis: nicht über das Home-Bildschirm-Icon geöffnet */
+.hint-wrap { padding: 0 12px; }
+.homescreen-hint { background: var(--red); color: #fff; border-radius: 12px; padding: 12px 14px; margin: 12px 0; text-align: left; font-size: 15px; }
+.homescreen-hint p { margin: 6px 0 0; }
+.homescreen-hint ol { margin: 8px 0 0; padding-left: 20px; }
+.homescreen-hint li { margin: 4px 0; }
+.card .homescreen-hint { margin-bottom: 0; }

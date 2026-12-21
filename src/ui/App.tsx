@@ -11,6 +11,7 @@ import { Help } from './screens/Help';
 import { More } from './screens/More';
 import { Onboarding } from './screens/Onboarding';
 import { cls } from './util';
+import { HomeScreenHint } from './components/HomeScreenHint';
 
 type Tab = 'heute' | 'buch' | 'hilfe' | 'mehr';
 
@@ -56,6 +57,7 @@ export function App() {
   return (
     <TimerProvider>
       <main className="main">
+        <div className="hint-wrap"><HomeScreenHint compact /></div>
         {tab === 'heute' && <DayPage profile={profile} date={date} setDate={setDate} days={days} logs={logs} today={today} />}
         {tab === 'buch' && <BookView profile={profile} days={days} logs={logs} today={today} onOpen={(d) => { setDate(d); setTab('heute'); }} />}
         {tab === 'hilfe' && <Help />}

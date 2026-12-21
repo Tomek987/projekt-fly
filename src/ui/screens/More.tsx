@@ -1,13 +1,21 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDE, todayISO, WEEKDAY_SHORT } from '../../domain/dates';
 import { wakeShiftPlan } from '../../domain/habits';
 import { buildPhases, totalWeeks } from '../../domain/plan';
 import type { Profile } from '../../domain/types';
 import { db, exportBackup, importBackup, resetAll, type Backup } from '../../data/db';
 import { Card, NumField } from '../components/basics';
+import { HomeScreenHint } from '../components/HomeScreenHint';
+import { isStandalone } from '../env';
 
 export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
   const [msg, setMsg] = useState<string>();
+  const [persisted, setPersisted] = useState<boolean>();
+  const [counts, setCounts] = useState<string>();
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(false));
+    Promise.all([db.days.count(), db.logs.count()]).then(([d, l]) => setCounts(`${d} Tage · ${l} Übungen`));
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const weeks = totalWeeks(profile);
   const phases = buildPhases(weeks);
@@ -96,6 +104,15 @@ export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void
           </table>
         </Card>
       )}
+
+      <Card title="Speicher-Check">
+        <div className="kv">
+          <span>Geöffnet als</span><b>{isStandalone() ? 'FLY-App (Icon) ✓' : 'Browser-Tab'}</b>
+          <span>Speicher</span><b>{persisted === undefined ? '…' : persisted ? 'dauerhaft ✓' : 'nicht garantiert'}</b>
+          <span>Einträge</span><b>{counts ?? '…'}</b>
+        </div>
+        <HomeScreenHint />
+      </Card>
 
       <Card title="Datensicherung">
         <p className="small">Deine Daten liegen nur auf diesem iPhone. Mach ab und zu ein Backup und speichere es in „Dateien“ oder iCloud Drive.</p>

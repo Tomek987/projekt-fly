@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { addDays, diffDays, formatDE, mondayOf, todayISO, WEEKDAY_NAMES, WEEKDAY_SHORT, weekday } from '../../domain/dates';
 import { nutritionGoals } from '../../domain/nutrition';
 import { buildPhases, totalWeeks } from '../../domain/plan';
@@ -6,6 +6,18 @@ import type { Profile } from '../../domain/types';
 import { db } from '../../data/db';
 import { NumField, Segments, ThemedLogo, TimeField } from '../components/basics';
 import { cls } from '../util';
+import { HomeScreenHint } from '../components/HomeScreenHint';
+
+const DRAFT_KEY = 'fly-onboarding-draft';
+
+function loadDraft(): { step: number; d: Draft } | undefined {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 type Draft = Partial<Profile>;
 
@@ -21,8 +33,17 @@ function defaults(): Draft {
 const STEPS = ['Willkommen', 'Gesundheit', 'Über dich', 'Dein Ziel', 'Dein Plan', 'Rhythmus', 'Warum', 'Fertig'];
 
 export function Onboarding({ existing, onDone }: { existing?: Profile; onDone: () => void }) {
-  const [step, setStep] = useState(existing ? 2 : 0);
-  const [d, setD] = useState<Draft>(() => existing ?? defaults());
+  // Zwischenstand merken, damit nichts verloren geht, wenn die App mittendrin geschlossen wird
+  const [step, setStep] = useState(() => (existing ? 2 : loadDraft()?.step ?? 0));
+  const [d, setD] = useState<Draft>(() => existing ?? { ...defaults(), ...loadDraft()?.d });
+  useEffect(() => {
+    if (existing) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ step, d }));
+    } catch {
+      /* Speicher nicht verfügbar */
+    }
+  }, [step, d, existing]);
   const set = (p: Draft) => setD((x) => ({ ...x, ...p }));
 
   const bodyOk = !!(d.sex && d.age && d.heightCm && d.startWeight);
@@ -46,6 +67,16 @@ export function Onboarding({ existing, onDone }: { existing?: Profile; onDone: (
       createdAt: existing?.createdAt ?? Date.now(),
     };
     await db.profile.put(p);
+    const saved = await db.profile.get('me');
+    if (!saved) {
+      alert('Speichern hat nicht geklappt. Bist du im privaten Modus von Safari? Dann bitte normal öffnen.');
+      return;
+    }
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* egal */
+    }
     onDone();
   }
 
@@ -62,6 +93,7 @@ export function Onboarding({ existing, onDone }: { existing?: Profile; onDone: (
             <h1 className="caps">Projekt Fliegen</h1>
             <p>Dein Trainings- und Gewohnheitsbuch. Jeder Tag eine Seite: Gerät, Skizze, Zahl eintragen, fertig.</p>
             <p className="muted">Alles bleibt auf deinem iPhone. Kein Konto, keine Cloud – funktioniert auch offline.</p>
+            <HomeScreenHint />
           </div>
         )}
         {step === 1 && (
