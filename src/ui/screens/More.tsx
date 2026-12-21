@@ -8,6 +8,7 @@ import { Card, NumField } from '../components/basics';
 import { HomeScreenHint } from '../components/HomeScreenHint';
 import { isStandalone } from '../env';
 import { Help } from './Help';
+import { PlanAssistant } from './PlanAssistant';
 import { DEFAULT_PLATES } from '../../domain/plates';
 import { PlateInfo } from '../components/Plates';
 import { EXERCISES } from '../../content/exercises';
@@ -15,7 +16,7 @@ import { cls } from '../util';
 
 export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
   const [msg, setMsg] = useState<string>();
-  const [page, setPage] = useState<'menu' | 'hilfe'>('menu');
+  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent'>('menu');
   const [calcKg, setCalcKg] = useState<number | undefined>(60);
   const plates = profile.plates ?? DEFAULT_PLATES;
   const [persisted, setPersisted] = useState<boolean>();
@@ -71,9 +72,17 @@ export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void
     );
   }
 
+  if (page === 'assistent') return <PlanAssistant onBack={() => setPage('menu')} />;
+
   return (
     <div className="page">
       <h1 className="page-title">Mehr</h1>
+
+      <button type="button" className="menu-item" onClick={() => setPage('assistent')}>
+        <span className="menu-icon">✦</span>
+        <span><b>Plan-Assistent</b><span className="muted small"> · sag, was du willst – die App baut deinen Plan</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
 
       <button type="button" className="menu-item" onClick={() => setPage('hilfe')}>
         <span className="menu-icon">?</span>
