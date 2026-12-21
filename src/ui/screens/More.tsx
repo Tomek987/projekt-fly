@@ -9,14 +9,17 @@ import { HomeScreenHint } from '../components/HomeScreenHint';
 import { isStandalone } from '../env';
 import { Help } from './Help';
 import { PlanAssistant } from './PlanAssistant';
+import { Statistics } from './Statistics';
+import type { DayLog, ExerciseLog } from '../../domain/types';
+import { todayISO as todayNow } from '../../domain/dates';
 import { DEFAULT_PLATES } from '../../domain/plates';
 import { PlateInfo } from '../components/Plates';
 import { EXERCISES } from '../../content/exercises';
 import { cls } from '../util';
 
-export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
+export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit: () => void; days: Map<string, DayLog>; logs: ExerciseLog[] }) {
   const [msg, setMsg] = useState<string>();
-  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent'>('menu');
+  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik'>('menu');
   const [calcKg, setCalcKg] = useState<number | undefined>(60);
   const plates = profile.plates ?? DEFAULT_PLATES;
   const [persisted, setPersisted] = useState<boolean>();
@@ -73,10 +76,17 @@ export function More({ profile, onEdit }: { profile: Profile; onEdit: () => void
   }
 
   if (page === 'assistent') return <PlanAssistant onBack={() => setPage('menu')} />;
+  if (page === 'statistik') return <Statistics profile={profile} days={days} logs={logs} today={todayNow()} onBack={() => setPage('menu')} />;
 
   return (
     <div className="page">
       <h1 className="page-title">Mehr</h1>
+
+      <button type="button" className="menu-item" onClick={() => setPage('statistik')}>
+        <span className="menu-icon">↘</span>
+        <span><b>Statistik</b><span className="muted small"> · Gewicht, Training, Kraft, Schritte, Schlaf</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
 
       <button type="button" className="menu-item" onClick={() => setPage('assistent')}>
         <span className="menu-icon">✦</span>

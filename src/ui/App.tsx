@@ -64,7 +64,7 @@ export function App() {
         {tab === 'heute' && <DayPage profile={profile} date={date} setDate={setDate} days={days} logs={logs} today={today} overrides={overrides} settings={settings} />}
         {tab === 'buch' && <BookView profile={profile} days={days} logs={logs} today={today} onOpen={(d) => { setDate(d); setTab('heute'); }} />}
         {tab === 'uebungen' && <Catalog overrides={overrides} settings={settings} />}
-        {tab === 'mehr' && <More profile={profile} onEdit={() => setEditing(true)} />}
+        {tab === 'mehr' && <More profile={profile} onEdit={() => setEditing(true)} days={days} logs={logs} />}
       </main>
       <nav className="tabbar">
         {([['heute', 'Heute', '◉'], ['buch', 'Buch', '▦'], ['uebungen', 'Übungen', '⚲'], ['mehr', 'Mehr', '≡']] as [Tab, string, string][]).map(([k, l, i]) => (
