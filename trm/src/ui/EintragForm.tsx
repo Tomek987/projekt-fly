@@ -1,22 +1,24 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
-import { db, eintragAnlegen, setMeta, type Entwurf } from '../data/db';
-import { betragText, euro, heute, parseBetrag, zahl } from '../domain/format';
+import { db, eintragAnlegen, naechsteKundennummer, setMeta, type Entwurf } from '../data/db';
+import { betragText, euro, heute, kundeText, parseBetrag, parseKunde, zahl } from '../domain/format';
 import { BASIS_INFO, provisionFuer } from '../domain/provision';
 import { STATUS, type Eintrag, type Sparte } from '../domain/types';
 
-const leer = (sparteId: string): Entwurf => ({ datum: heute(), sparteId, betrag: '', status: 'policiert', altbestand: false, gesellschaft: '', kuerzel: '', notiz: '' });
+const leer = (sparteId: string): Entwurf => ({ datum: heute(), sparteId, betrag: '', status: 'policiert', altbestand: false, gesellschaft: '', kunde: null, notiz: '' });
 
 function ausEintrag(e: Eintrag): Entwurf {
-  const { datum, sparteId, status, altbestand, gesellschaft, kuerzel, notiz } = e;
-  return { datum, sparteId, status, altbestand, gesellschaft, kuerzel, notiz, betrag: betragText(e.betrag) };
+  const { datum, sparteId, status, altbestand, gesellschaft, notiz } = e;
+  return { datum, sparteId, status, altbestand, gesellschaft, notiz, kunde: kundeText(e.kunde), betrag: betragText(e.betrag) };
 }
 
 /** Neuer Eintrag: jede Eingabe landet sofort im Entwurf. Vorhandener Eintrag: gültige Änderungen werden sofort gespeichert. */
-export function EintragForm({ eintrag, entwurf, sparten, onClose }: { eintrag?: Eintrag; entwurf?: Entwurf; sparten: Sparte[]; onClose: () => void }) {
+export function EintragForm({ eintrag, entwurf, sparten, eintraege, onClose }: { eintrag?: Eintrag; entwurf?: Entwurf; sparten: Sparte[]; eintraege: Eintrag[]; onClose: () => void }) {
   const [f, setF] = useState<Entwurf>(() => {
     if (eintrag) return ausEintrag(eintrag);
     return entwurf && sparten.some((s) => s.id === entwurf.sparteId) ? entwurf : leer(sparten[0].id);
   });
+  const naechste = useLiveQuery(naechsteKundennummer, []);
   const [fehler, setFehler] = useState('');
   const fertig = useRef(false);
 
@@ -33,11 +35,18 @@ export function EintragForm({ eintrag, entwurf, sparten, onClose }: { eintrag?: 
   const cent = parseBetrag(f.betrag);
   const provision = cent === undefined ? undefined : provisionFuer({ betrag: cent, satz, basis, altbestand: f.altbestand });
 
-  function bauen(x: Entwurf): Eintrag | undefined {
+  const vertraegeVon = (x: Entwurf) => {
+    const nr = parseKunde(x.kunde ?? '');
+    return nr === undefined ? 0 : eintraege.filter((e) => e.kunde === nr).length;
+  };
+  const anzahl = vertraegeVon(f);
+
+  function bauen(x: Entwurf): (Omit<Eintrag, 'kunde'> & { kunde?: number }) | undefined {
     const betrag = parseBetrag(x.betrag);
     if (!betrag || !/^\d{4}-\d{2}-\d{2}$/.test(x.datum)) return undefined;
+    if (x.kunde !== null && !vertraegeVon(x)) return undefined;
     const s = eintrag && eintrag.sparteId === x.sparteId ? eintrag : sparten.find((y) => y.id === x.sparteId)!;
-    const e = { ...x, betrag, satz: s.satz, basis: s.basis, provision: 0 };
+    const e = { ...x, kunde: x.kunde === null ? undefined : parseKunde(x.kunde), betrag, satz: s.satz, basis: s.basis, provision: 0 };
     return { ...e, provision: provisionFuer(e) };
   }
 
@@ -53,6 +62,7 @@ export function EintragForm({ eintrag, entwurf, sparten, onClose }: { eintrag?: 
 
   async function eintragen() {
     const e = bauen(f);
+    if (f.kunde !== null && !anzahl) { setFehler('Diese Kundennummer gibt es noch nicht.'); return; }
     if (!e) { setFehler('Bitte Datum und einen gültigen Betrag eingeben, z. B. 1.250,50.'); return; }
     if (fertig.current) return;
     fertig.current = true;
@@ -75,6 +85,18 @@ export function EintragForm({ eintrag, entwurf, sparten, onClose }: { eintrag?: 
           <button type="button" className="rund" aria-label="Schließen" onClick={onClose}>✕</button>
         </div>
 
+        {!eintrag && (
+          <div className="wahl">
+            <button type="button" className={f.kunde === null ? 'on' : ''} aria-pressed={f.kunde === null} onClick={() => aendern({ kunde: null })}>Neuer Kunde<b>{naechste ? kundeText(naechste) : ''}</b></button>
+            <button type="button" className={f.kunde !== null ? 'on' : ''} aria-pressed={f.kunde !== null} disabled={eintraege.length === 0} onClick={() => f.kunde === null && aendern({ kunde: '' })}>Bestehender<b>Kunde</b></button>
+          </div>
+        )}
+        {f.kunde !== null && (
+          <label className="feld"><span>Kundennummer{anzahl > 0 && ` · ${anzahl} ${anzahl === 1 ? 'Vertrag' : 'Verträge'}`}{anzahl === 0 && f.kunde && ' · nicht gefunden'}</span>
+            <div><input inputMode="numeric" autoComplete="off" placeholder="z. B. 0001" value={f.kunde} onChange={(e) => aendern({ kunde: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></div>
+          </label>
+        )}
+
         <div className="chips">
           {sparten.map((s) => <button key={s.id} type="button" className={s.id === f.sparteId ? 'on' : ''} aria-pressed={s.id === f.sparteId} onClick={() => aendern({ sparteId: s.id })}>{s.name}</button>)}
         </div>
@@ -94,14 +116,11 @@ export function EintragForm({ eintrag, entwurf, sparten, onClose }: { eintrag?: 
           </div></label>
         </div>
         <label className="haken"><input type="checkbox" checked={f.altbestand} onChange={(e) => aendern({ altbestand: e.target.checked })} /><span>Altvertrag<small>Zählt nur zum Bestand, nicht zu Umsatz und Provision</small></span></label>
-        <div className="zwei">
-          <label className="feld"><span>Gesellschaft</span><div><input value={f.gesellschaft} onChange={(e) => aendern({ gesellschaft: e.target.value })} /></div></label>
-          <label className="feld"><span>Kürzel / Vertragsnr.</span><div><input value={f.kuerzel} onChange={(e) => aendern({ kuerzel: e.target.value })} /></div></label>
-        </div>
+        <label className="feld"><span>Gesellschaft</span><div><input value={f.gesellschaft} onChange={(e) => aendern({ gesellschaft: e.target.value })} /></div></label>
         <label className="feld"><span>Notiz</span><div><input value={f.notiz} onChange={(e) => aendern({ notiz: e.target.value })} /></div></label>
 
         {fehler && <p className="fehler" role="alert">{fehler}</p>}
-        {unvollstaendig && <p className="fehler" role="alert">Noch nicht gespeichert: Datum oder Betrag fehlt oder ist ungültig.</p>}
+        {unvollstaendig && <p className="fehler" role="alert">Noch nicht gespeichert: Betrag, Datum oder Kundennummer ist ungültig.</p>}
         {eintrag ? (
           <>
             <button type="button" className="gold" onClick={onClose}>Fertig</button>

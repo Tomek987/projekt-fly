@@ -29,6 +29,7 @@ export interface Eintrag {
   /** Vertrag war schon da: zählt zum Bestand, aber nicht zu Umsatz und Provision. */
   altbestand: boolean;
   gesellschaft: string;
-  kuerzel: string;
+  /** Fortlaufende Kundennummer ab 1, angezeigt als 0001 */
+  kunde: number;
   notiz: string;
 }

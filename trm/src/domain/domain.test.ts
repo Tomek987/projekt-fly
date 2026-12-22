@@ -5,7 +5,7 @@ import type { Eintrag } from './types';
 
 const e = (sparteId: string, betrag: number, x: Partial<Eintrag> = {}): Eintrag => {
   const s = MUSTER_SPARTEN.find((y) => y.id === sparteId)!;
-  const r = { datum: '2026-12-10', sparteId, betrag, satz: s.satz, basis: s.basis, status: 'policiert' as const, altbestand: false, gesellschaft: '', kuerzel: '', notiz: '', provision: 0, ...x };
+  const r = { datum: '2026-12-10', sparteId, betrag, satz: s.satz, basis: s.basis, status: 'policiert' as const, altbestand: false, gesellschaft: '', kunde: 1, notiz: '', provision: 0, ...x };
   return { ...r, provision: provisionFuer(r) };
 };
 

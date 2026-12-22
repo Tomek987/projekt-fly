@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db, getMeta, type Entwurf } from '../data/db';
-import { datumText, euro, heute, verschiebe, zeitraumText } from '../domain/format';
+import { datumText, euro, heute, kundeText, parseKunde, verschiebe, zeitraumText } from '../domain/format';
 import { bestand, nachSparte, neugeschaeft, summiere, type Summe } from '../domain/provision';
 import type { Eintrag, Sparte } from '../domain/types';
 import { EintragForm } from './EintragForm';
@@ -78,19 +78,21 @@ function Uebersicht({ eintraege, sparten, zeitraum, setZeitraum }: { eintraege: 
 
 function Liste({ eintraege, sparten, onOpen }: { eintraege: Eintrag[]; sparten: Sparte[]; onOpen: (e: Eintrag) => void }) {
   const [sparte, setSparte] = useState('');
-  const liste = eintraege.filter((e) => !sparte || e.sparteId === sparte).sort((a, b) => b.datum.localeCompare(a.datum) || b.id! - a.id!);
+  const [kunde, setKunde] = useState('');
+  const liste = eintraege.filter((e) => (!sparte || e.sparteId === sparte) && (!kunde || e.kunde === parseKunde(kunde))).sort((a, b) => b.datum.localeCompare(a.datum) || b.id! - a.id!);
   const monate = [...new Set(liste.map((e) => e.datum.slice(0, 7)))];
   return (
     <div className="seite">
       <h1>Einträge</h1>
       <div className="chips"><button type="button" className={sparte ? '' : 'on'} onClick={() => setSparte('')}>Alle</button>{sparten.map((s) => <button key={s.id} type="button" className={sparte === s.id ? 'on' : ''} onClick={() => setSparte(s.id)}>{s.name}</button>)}</div>
-      {liste.length === 0 && <p className="nichts">Noch keine Einträge. Tippe unten auf das Plus.</p>}
+      <label className="feld"><span>Nach Kundennummer suchen</span><div><input inputMode="numeric" autoComplete="off" placeholder="z. B. 0001" value={kunde} onChange={(e) => setKunde(e.target.value.replace(/\D/g, '').slice(0, 6))} /></div></label>
+      {liste.length === 0 && <p className="nichts">{eintraege.length ? 'Keine passenden Einträge.' : 'Noch keine Einträge. Tippe unten auf das Plus.'}</p>}
       {monate.map((m) => (
         <section key={m} className="karte liste">
           <h3>{zeitraumText(m)}</h3>
           {liste.filter((e) => e.datum.startsWith(m)).map((e) => (
             <button key={e.id} type="button" className={`eintrag${e.status === 'storniert' ? ' storno' : ''}`} onClick={() => onOpen(e)}>
-              <span><b>{sparten.find((s) => s.id === e.sparteId)?.name}</b><small>{[datumText(e.datum), e.gesellschaft, e.kuerzel].filter(Boolean).join(' · ')}</small></span>
+              <span><b>{kundeText(e.kunde)} · {sparten.find((s) => s.id === e.sparteId)?.name}</b><small>{[datumText(e.datum), e.gesellschaft].filter(Boolean).join(' · ')}</small></span>
               <span className="rechts"><b>{e.altbestand ? 'Altvertrag' : euro(e.provision)}</b><small>{euro(e.betrag)} · {e.status}</small></span>
             </button>
           ))}
@@ -146,7 +148,7 @@ export function App() {
           </button>
         ))}
       </nav>
-      {form && <EintragForm eintrag={form === 'neu' ? undefined : form} entwurf={entwurf ?? undefined} sparten={sparten} onClose={() => setForm(undefined)} />}
+      {form && <EintragForm eintrag={form === 'neu' ? undefined : form} entwurf={entwurf ?? undefined} sparten={sparten} eintraege={eintraege} onClose={() => setForm(undefined)} />}
     </>
   );
 }

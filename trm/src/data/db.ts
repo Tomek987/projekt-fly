@@ -12,7 +12,8 @@ export interface Entwurf {
   status: Status;
   altbestand: boolean;
   gesellschaft: string;
-  kuerzel: string;
+  /** Nummer eines bestehenden Kunden; null = neuer Kunde mit automatischer Nummer */
+  kunde: string | null;
   notiz: string;
 }
 
@@ -48,11 +49,21 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
   await db.meta.put({ key, value });
 }
 
-/** Legt den Eintrag an und entfernt den Entwurf in einem Schritt. */
-export async function eintragAnlegen(e: Eintrag): Promise<void> {
-  await db.transaction('rw', db.eintraege, db.meta, async () => {
-    await db.eintraege.add(e);
+/** Nächste freie Kundennummer. Nummern gelöschter Einträge werden nicht neu vergeben. */
+export async function naechsteKundennummer(): Promise<number> {
+  let max = (await getMeta<number>('letzteKundennummer')) ?? 0;
+  await db.eintraege.each((e) => { max = Math.max(max, e.kunde); });
+  return max + 1;
+}
+
+/** Legt den Eintrag an und entfernt den Entwurf in einem Schritt. Ohne Kunde wird die nächste Nummer vergeben. */
+export async function eintragAnlegen(e: Omit<Eintrag, 'kunde'> & { kunde?: number }): Promise<number> {
+  return db.transaction('rw', db.eintraege, db.meta, async () => {
+    const kunde = e.kunde ?? (await naechsteKundennummer());
+    await db.eintraege.add({ ...e, kunde });
+    await setMeta('letzteKundennummer', Math.max(kunde, (await getMeta<number>('letzteKundennummer')) ?? 0));
     await db.meta.delete('entwurf');
+    return kunde;
   });
 }
 
@@ -76,6 +87,7 @@ export interface Backup {
   sparten: Sparte[];
   eintraege: Eintrag[];
   entwurf?: Entwurf;
+  letzteKundennummer: number;
 }
 
 /** Der Zugangscode ist absichtlich nicht im Backup. */
@@ -87,6 +99,7 @@ export async function exportBackup(): Promise<Backup> {
     sparten: await db.sparten.toArray(),
     eintraege: await db.eintraege.toArray(),
     entwurf: await getMeta<Entwurf>('entwurf'),
+    letzteKundennummer: (await naechsteKundennummer()) - 1,
   }));
 }
 
@@ -99,11 +112,12 @@ export function pruefeBackup(x: unknown): Backup {
   const num = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
   const ids = new Set(b.sparten.map((s) => s.id));
   const ok =
+    Number.isInteger(b.letzteKundennummer) && b.letzteKundennummer >= 0 &&
     b.sparten.every((s) => typeof s.id === 'string' && typeof s.name === 'string' && basis.includes(s.basis) && num(s.satz) && num(s.sort)) &&
     b.eintraege.every((e) =>
-      num(e.id) && /^\d{4}-\d{2}-\d{2}$/.test(e.datum) && ids.has(e.sparteId) && num(e.betrag) && num(e.satz) && num(e.provision) &&
+      num(e.id) && Number.isInteger(e.kunde) && e.kunde > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.datum) && ids.has(e.sparteId) && num(e.betrag) && num(e.satz) && num(e.provision) &&
       basis.includes(e.basis) && STATUS.includes(e.status) && typeof e.altbestand === 'boolean' &&
-      [e.gesellschaft, e.kuerzel, e.notiz].every((t) => typeof t === 'string'));
+      [e.gesellschaft, e.notiz].every((t) => typeof t === 'string'));
   if (!ok) throw new Error('Die Sicherung ist beschädigt. Es wurde nichts geändert.');
   return b;
 }
@@ -113,6 +127,7 @@ export async function importBackup(b: Backup): Promise<void> {
     await Promise.all([db.sparten.clear(), db.eintraege.clear(), db.meta.delete('entwurf')]);
     await db.sparten.bulkAdd(b.sparten);
     await db.eintraege.bulkAdd(b.eintraege);
+    await setMeta('letzteKundennummer', b.letzteKundennummer);
     if (b.entwurf) await setMeta('entwurf', b.entwurf);
   });
 }

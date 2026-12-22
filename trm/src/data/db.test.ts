@@ -4,7 +4,7 @@ import type { Eintrag } from '../domain/types';
 import { allesLoeschen, db, eintragAnlegen, exportBackup, getMeta, importBackup, neuBerechnen, pruefeBackup, setMeta } from './db';
 import { hatPin, pruefePin, setzePin, wartezeit } from './pin';
 
-const kfz: Eintrag = { datum: '2026-12-01', sparteId: 'kfz', betrag: 60000, satz: 7, basis: 'netto', provision: 4200, status: 'policiert', altbestand: false, gesellschaft: 'X', kuerzel: 'A1', notiz: '' };
+const kfz: Eintrag = { datum: '2026-12-01', sparteId: 'kfz', betrag: 60000, satz: 7, basis: 'netto', provision: 4200, status: 'policiert', altbestand: false, gesellschaft: 'X', kunde: 1, notiz: '' };
 beforeEach(allesLoeschen);
 
 describe('Datenbank', () => {
@@ -23,6 +23,16 @@ describe('Datenbank', () => {
     expect((await db.eintraege.toArray())[0].provision).toBe(4200);
     await neuBerechnen('kfz');
     expect((await db.eintraege.toArray())[0]).toMatchObject({ satz: 10, provision: 6000 });
+  });
+
+  it('vergibt Kundennummern ab 1 und nie doppelt', async () => {
+    const { kunde: _, ...neu } = kfz;
+    expect(await eintragAnlegen(neu)).toBe(1);
+    expect(await eintragAnlegen(neu)).toBe(2);
+    expect(await eintragAnlegen({ ...neu, kunde: 1 })).toBe(1);
+    await db.eintraege.where('datum').equals(kfz.datum).filter((e) => e.kunde === 2).delete();
+    await importBackup(pruefeBackup(JSON.parse(JSON.stringify(await exportBackup()))));
+    expect(await eintragAnlegen(neu)).toBe(3);
   });
 
   it('Backup hin und zurück, ohne Code', async () => {

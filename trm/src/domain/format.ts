@@ -28,6 +28,15 @@ export function zahl(n: number): string {
   return n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
 }
 
+/** 1 → "0001" */
+export function kundeText(nr: number): string {
+  return String(nr).padStart(4, '0');
+}
+
+export function parseKunde(s: string): number | undefined {
+  return /^\d{1,6}$/.test(s.trim()) && Number(s) > 0 ? Number(s) : undefined;
+}
+
 export function heute(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
