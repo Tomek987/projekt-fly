@@ -4,6 +4,8 @@ import { addToPlan, effectiveExercise, moveInPlan, planBalance, planFor, removeF
 import type { Equipment, Exercise, ExerciseSettings, Pattern, PlanOverride, Unit } from '../../domain/types';
 import { db } from '../../data/db';
 import { Card, Modal, Sketch } from '../components/basics';
+import { MuscleMap } from '../components/MuscleMap';
+import { MUSCLE_USE } from '../../content/muscles';
 import { repText } from '../components/ExerciseCard';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { cls } from '../util';
@@ -85,6 +87,7 @@ function ExerciseDetail({ ex, overrides, settings, onClose }: { ex: Exercise; ov
   return (
     <Modal open onClose={onClose} title={ex.name}>
       <div className="info-sketch"><Sketch name={ex.sketch} size={200} /></div>
+      {MUSCLE_USE[ex.id] && <MuscleMap use={MUSCLE_USE[ex.id]} />}
       <div className="gym center">{ex.gymName}</div>
       <p className="center"><b>{repText(eff, eff.sets)}</b> · {PATTERN_LABEL[ex.pattern]} · {EQUIPMENT_LABEL[ex.equipment]}</p>
       <p><b>Trainiert:</b> {ex.muscles}</p>

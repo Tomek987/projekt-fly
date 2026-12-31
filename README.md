@@ -12,6 +12,7 @@ Läuft komplett offline, alle Daten bleiben nur auf deinem Gerät.
   Ruhetag mit Morgen-Mobility und Tracking; Buch-Ansicht zum Blättern
 - Gym-Modus (eine Übung pro Bildschirm), Geräte-Einstellungen pro Übung, Scheiben-Rechner
 - Plan-Assistent (Menü „Mehr“): Wunsch eintippen, Rückfragen beantworten, Plan wird berechnet
+- Übungsbilder: Figur mit den trainierten Muskeln in Rot, dazu eine Muskel-Karte (vorne/hinten) im Info-Fenster jeder Übung
 - Statistik (Menü „Mehr“): Gewicht mit Wochenschnitt, Plan-Linie und Prognose, Trainings pro Woche, Kraft pro Übung, Schritte, Schlaf, Aufstehzeit – jeweils auch als Tabelle
 - Profil (eigener Reiter): alle Angaben auf einen Blick, direkt änderbar
 - Vorher / Nachher: Start-, Halbzeit- und End-Messung mit 6 Maßen, Fotos, Fitness-Test, Gefühl und Test-Hose; dazu alle 4 Wochen Maße + Fotos, alle 2 Wochen Bauch

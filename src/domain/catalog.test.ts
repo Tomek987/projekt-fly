@@ -70,3 +70,13 @@ describe('Katalog und eigener Plan', () => {
     expect(b.poUnits).toEqual(['A', 'B', 'C']);
   });
 });
+
+describe('Muskel-Karte', () => {
+  it('jede Übung (Katalog, Aufwärmen, Beweglichkeit) hat Muskeldaten', async () => {
+    const { MUSCLE_USE } = await import('../content/muscles');
+    const { WARMUP, MOBILITY } = await import('../content/exercises');
+    const ids = [...CATALOG.map((e) => e.id), ...WARMUP.map((e) => e.id), ...MOBILITY.map((e) => e.id)].filter((id) => id !== 'aufwaermsatz');
+    expect(ids.filter((id) => !MUSCLE_USE[id])).toEqual([]);
+    for (const id of ids) expect(MUSCLE_USE[id].main.length + MUSCLE_USE[id].assist.length).toBeGreaterThan(0);
+  });
+});

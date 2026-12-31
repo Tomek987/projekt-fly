@@ -12,6 +12,8 @@ import { patchDay } from '../../data/db';
 import { dueCheck, hasValues, KIND_PARTS, KIND_TITLE, type CheckSlot } from '../../domain/checkins';
 import type { Check as CheckT } from '../../domain/types';
 import { Card, Check, Modal, NumField, Segments, Sketch, ThemedLogo, TimeField } from '../components/basics';
+import { MuscleMap } from '../components/MuscleMap';
+import { MUSCLE_USE } from '../../content/muscles';
 import { ExerciseCard, repText } from '../components/ExerciseCard';
 import { cls, fmtThousands } from '../util';
 
@@ -290,6 +292,7 @@ function InfoModal({ item, onClose }: { item: Exercise | MobilityExercise | null
   return (
     <Modal open onClose={onClose} title={item.name}>
       <div className="info-sketch"><Sketch name={item.sketch} size={240} /></div>
+      {MUSCLE_USE[item.id] && <MuscleMap use={MUSCLE_USE[item.id]} />}
       <div className="gym center">{item.gymName}</div>
       {isTraining ? (
         <>
