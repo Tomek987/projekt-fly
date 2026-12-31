@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { DayLog, ExerciseLog, ExerciseSettings, PlanOverride, Profile } from '../domain/types';
+import type { Check, DayLog, ExerciseLog, ExerciseSettings, Photo, PlanOverride, Profile } from '../domain/types';
 
 /** Lokale Datenbank im Browser (IndexedDB). Nichts verlässt das Gerät. */
 export class FlyDB extends Dexie {
@@ -8,6 +8,8 @@ export class FlyDB extends Dexie {
   logs!: Table<ExerciseLog, string>;
   exSettings!: Table<ExerciseSettings, string>;
   plan!: Table<PlanOverride, string>;
+  checks!: Table<Check, string>;
+  photos!: Table<Photo, string>;
 
   constructor() {
     super('projekt-fly');
@@ -21,6 +23,45 @@ export class FlyDB extends Dexie {
       exSettings: 'exerciseId',
       plan: 'unit',
     });
+    // Version 3: Messungen (Vorher/Nachher, Check-ins) und Fotos
+    this.version(3).stores({
+      checks: 'id, date, kind',
+      photos: 'key, checkId',
+    });
+    // Automatische Speicherung sichtbar machen: jede Änderung meldet „gespeichert“
+    for (const t of [this.profile, this.days, this.logs, this.exSettings, this.plan, this.checks, this.photos]) {
+      t.hook('creating', () => { markSaved(); });
+      t.hook('updating', (mods) => {
+        if (t.name === 'profile' && Object.keys(mods as object).every((k) => k === 'lastBackupAt')) return;
+        markSaved();
+      });
+      t.hook('deleting', () => { markSaved(); });
+    }
+  }
+}
+
+export const LAST_CHANGE_KEY = 'fly-last-change';
+let pending = false;
+function markSaved() {
+  if (pending) return;
+  pending = true;
+  setTimeout(() => {
+    pending = false;
+    try {
+      localStorage.setItem(LAST_CHANGE_KEY, String(Date.now()));
+    } catch {
+      /* egal */
+    }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('fly-saved'));
+  }, 0);
+}
+
+export function lastChange(): number | undefined {
+  try {
+    const v = Number(localStorage.getItem(LAST_CHANGE_KEY));
+    return v > 0 ? v : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -52,6 +93,8 @@ export interface Backup {
   logs: ExerciseLog[];
   exSettings?: ExerciseSettings[];
   plan?: PlanOverride[];
+  checks?: Check[];
+  photos?: Photo[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -64,13 +107,17 @@ export async function exportBackup(): Promise<Backup> {
     logs: await db.logs.toArray(),
     exSettings: await db.exSettings.toArray(),
     plan: await db.plan.toArray(),
+    checks: await db.checks.toArray(),
+    photos: await db.photos.toArray(),
   };
 }
 
 export async function importBackup(b: Backup): Promise<void> {
   if (b?.app !== 'projekt-fly') throw new Error('Das ist keine Projekt-FLY-Sicherung.');
-  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan], async () => {
-    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear()]);
+  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan, db.checks, db.photos], async () => {
+    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear(), db.checks.clear(), db.photos.clear()]);
+    await db.checks.bulkPut(b.checks ?? []);
+    await db.photos.bulkPut(b.photos ?? []);
     await db.exSettings.bulkPut(b.exSettings ?? []);
     await db.plan.bulkPut(b.plan ?? []);
     await db.profile.bulkPut(b.profile ?? []);
@@ -80,8 +127,8 @@ export async function importBackup(b: Backup): Promise<void> {
 }
 
 export async function resetAll(): Promise<void> {
-  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan], async () => {
-    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear()]);
+  await db.transaction('rw', [db.profile, db.days, db.logs, db.exSettings, db.plan, db.checks, db.photos], async () => {
+    await Promise.all([db.profile.clear(), db.days.clear(), db.logs.clear(), db.exSettings.clear(), db.plan.clear(), db.checks.clear(), db.photos.clear()]);
   });
 }
 
@@ -90,4 +137,36 @@ export async function patchSettings(exerciseId: string, patch: Partial<ExerciseS
     const cur = (await db.exSettings.get(exerciseId)) ?? { exerciseId };
     await db.exSettings.put({ ...cur, ...patch, exerciseId });
   });
+}
+
+export async function patchCheck(base: Pick<Check, 'id' | 'kind' | 'date'>, patch: Partial<Check>): Promise<void> {
+  await db.transaction('rw', db.checks, async () => {
+    const cur = (await db.checks.get(base.id)) ?? { ...base };
+    const next: Check = { ...cur, ...patch, id: base.id, kind: base.kind, updatedAt: Date.now() };
+    for (const k of Object.keys(patch) as (keyof Check)[]) if (patch[k] === undefined) delete next[k];
+    await db.checks.put(next);
+  });
+}
+
+/** Backup erstellen und teilen/speichern. Merkt sich den Zeitpunkt für die Erinnerung. */
+export async function shareBackup(): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const data = await exportBackup();
+  const name = `projekt-fly-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Projekt FLY Backup' });
+      await db.profile.update('me', { lastBackupAt: Date.now() });
+      return 'shared';
+    }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return 'cancelled';
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  await db.profile.update('me', { lastBackupAt: Date.now() });
+  return 'downloaded';
 }

@@ -6,7 +6,8 @@ import {
   dailySeries, forecast, fullWeekStreak, midWeek, planLine, planValueAt, rangeStart, stepsPerWeek, strengthSeries,
   trainingsPerWeek, trendPerWeek, wakeSeries, weeklyAverages,
 } from '../../domain/stats';
-import type { DayLog, ExerciseLog, Profile } from '../../domain/types';
+import type { Check, DayLog, ExerciseLog, MeasureKey, Profile } from '../../domain/types';
+import { bmi, BODY_KEYS, MEASURE, measureSeries, waistToHeight } from '../../domain/checkins';
 import { ChartCard, ColumnChart, Legend, LineChart, StatTile } from '../components/Charts';
 import { cls, fmtThousands } from '../util';
 
@@ -16,7 +17,7 @@ const RANGE_LABEL: Record<Range, string> = { '4w': '4 Wochen', '3m': '3 Monate',
 const kg = (v: number) => `${fmt(Math.round(v * 10) / 10)}`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(Math.round(v * 10) / 10))}`;
 
-export function Statistics({ profile, days, logs, today, onBack }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; today: ISODate; onBack: () => void }) {
+export function Statistics({ profile, days, logs, checks, today, onBack }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; checks: Map<string, Check>; today: ISODate; onBack: () => void }) {
   const [range, setRange] = useState<Range>('3m');
   const dayList = useMemo(() => [...days.values()], [days]);
   const from = rangeStart(range, today, profile);
@@ -33,6 +34,16 @@ export function Statistics({ profile, days, logs, today, onBack }: { profile: Pr
   const planRate = (profile.goalWeight - profile.startWeight) / (diffDays(profile.goalDate, profile.week1) / 7);
   const fc = current ? forecast(current.avg, trend, profile.goalWeight, midWeek(current.monday)) : undefined;
   const planNow = planValueAt(profile, today);
+
+  // ── Körper (Messungen) ──
+  const checkList = useMemo(() => [...checks.values()], [checks]);
+  const [mKey, setMKey] = useState<MeasureKey>('belly');
+  const mSeries = measureSeries(checkList, mKey);
+  const bodyFrom = rangeStart('all', today, profile);
+  const lastWaist = measureSeries(checkList, 'waist').pop();
+  const firstWaist = measureSeries(checkList, 'waist')[0];
+  const [fKey, setFKey] = useState<MeasureKey>('pushups');
+  const fit = (['start', 'mid', 'end'] as const).map((id) => ({ id, c: checks.get(id) }));
 
   // ── Training ──
   const tw = trainingsPerWeek(profile, logs, today);
@@ -103,6 +114,45 @@ export function Statistics({ profile, days, logs, today, onBack }: { profile: Pr
           ]}
           refs={[{ label: 'Plan', points: planLine(profile) }]}
         />
+      </ChartCard>
+
+      {/* ───── Körper ───── */}
+      <h2 className="section-title">Körper</h2>
+      <div className="stat-grid">
+        <StatTile label="BMI" value={current ? kg(bmi(current.avg, profile.heightCm)) : kg(bmi(profile.startWeight, profile.heightCm))} sub={`Start ${kg(bmi(profile.startWeight, profile.heightCm))}`} />
+        <StatTile label="Taille ÷ Größe" value={lastWaist ? waistToHeight(lastWaist.y, profile.heightCm).toFixed(2).replace('.', ',') : '–'}
+          sub={firstWaist && lastWaist && firstWaist !== lastWaist ? `Start ${waistToHeight(firstWaist.y, profile.heightCm).toFixed(2).replace('.', ',')} · gesund < 0,5` : 'gesund: unter 0,5'}
+          tone={lastWaist ? (waistToHeight(lastWaist.y, profile.heightCm) < 0.5 ? 'good' : undefined) : undefined} />
+      </div>
+      <ChartCard
+        title="Körpermaße"
+        sub={mSeries.length >= 2 ? `${MEASURE[mKey].label}: ${kg(mSeries[0].y)} → ${kg(mSeries[mSeries.length - 1].y)} cm (${signed(mSeries[mSeries.length - 1].y - mSeries[0].y)} cm) · ganzer Zeitraum` : 'Aus deinen Messungen (Start, alle 2 bzw. 4 Wochen, Halbzeit, Ende)'}
+        empty={checkList.length === 0 ? 'Noch keine Messung. Die Start-Messung findest du im Profil unter „Vorher / Nachher“ – oder auf der Tagesseite, wenn sie dran ist.' : undefined}
+        table={{ head: ['Datum', MEASURE[mKey].label], rows: [...mSeries].reverse().map((p) => [formatDE(p.date, false), `${kg(p.y)} cm`]) }}
+      >
+        <div className="ex-pick">
+          {BODY_KEYS.map((k) => <button key={k} type="button" className={cls('fchip', 'light', k === mKey && 'on')} onClick={() => setMKey(k)}>{MEASURE[k].label}</button>)}
+        </div>
+        {mSeries.length >= 2 ? (
+          <LineChart ariaLabel={`Verlauf ${MEASURE[mKey].label}`} from={bodyFrom} to={mSeries[mSeries.length - 1].date > today ? mSeries[mSeries.length - 1].date : today} yFmt={kg} unit=" cm"
+            series={[{ id: mKey, label: MEASURE[mKey].label, kind: 'line', tone: 'accent', points: mSeries, fmt: (p) => `${kg(p.y)} cm`, endFmt: (p) => `${kg(p.y)} cm` }]} />
+        ) : <p className="empty">{mSeries.length === 1 ? `Start: ${kg(mSeries[0].y)} cm. Ab der 2. Messung siehst du hier den Verlauf.` : 'Für dieses Maß gibt es noch keinen Wert.'}</p>}
+      </ChartCard>
+
+      <ChartCard
+        title="Fitness-Test"
+        sub="Start, Halbzeit und Ende im Vergleich"
+        empty={fit.every((f) => f.c?.[fKey] === undefined) && fit.every((f) => !f.c) ? 'Der Fitness-Test gehört zur Start-, Halbzeit- und End-Messung.' : undefined}
+        table={{ head: ['Test', 'Start', 'Halbzeit', 'Ende'], rows: (['pushups', 'plank', 'wallsit', 'reach', 'pulse'] as MeasureKey[]).map((k) => [`${MEASURE[k].label} (${MEASURE[k].unit})`, ...fit.map((f) => (f.c?.[k] !== undefined ? fmt(f.c[k]) : '–'))]) }}
+      >
+        <div className="ex-pick">
+          {(['pushups', 'plank', 'wallsit', 'reach', 'pulse'] as MeasureKey[]).map((k) => <button key={k} type="button" className={cls('fchip', 'light', k === fKey && 'on')} onClick={() => setFKey(k)}>{MEASURE[k].label}</button>)}
+        </div>
+        <ColumnChart
+          ariaLabel={`Fitness-Test ${MEASURE[fKey].label}`} yFmt={(v) => String(Math.round(v))}
+          bars={fit.map((f) => ({ key: f.id, label: f.id === 'start' ? 'Start' : f.id === 'mid' ? 'Halbzeit' : 'Ende', value: (f.c?.[fKey] as number | undefined) ?? 0, tip: [f.id === 'start' ? 'Start' : f.id === 'mid' ? 'Halbzeit' : 'Ende', f.c?.[fKey] !== undefined ? `${fmt(f.c[fKey])} ${MEASURE[fKey].unit}` : 'noch nicht gemessen'] }))}
+        />
+        <p className="muted small">{MEASURE[fKey].better === 'down' ? 'Hier ist weniger besser.' : 'Hier ist mehr besser.'}</p>
       </ChartCard>
 
       {/* ───── Training ───── */}
@@ -181,7 +231,6 @@ export function Statistics({ profile, days, logs, today, onBack }: { profile: Pr
           refs={[{ label: `Ziel Training ${profile.wakeTraining}`, points: [{ date: from, y: timeToMin(profile.wakeTraining) }, { date: to, y: timeToMin(profile.wakeTraining) }] }]} />
       </ChartCard>
 
-      <p className="muted small center">Bauchumfang und Maße kommen mit dem Sonntags-Check-in dazu.</p>
     </div>
   );
 }

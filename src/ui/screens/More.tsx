@@ -3,21 +3,21 @@ import { formatDE, todayISO, WEEKDAY_SHORT } from '../../domain/dates';
 import { wakeShiftPlan } from '../../domain/habits';
 import { buildPhases, totalWeeks } from '../../domain/plan';
 import type { Profile } from '../../domain/types';
-import { db, exportBackup, importBackup, resetAll, type Backup } from '../../data/db';
+import { db, importBackup, resetAll, shareBackup, type Backup } from '../../data/db';
 import { Card, NumField } from '../components/basics';
 import { HomeScreenHint } from '../components/HomeScreenHint';
 import { isStandalone } from '../env';
 import { Help } from './Help';
 import { PlanAssistant } from './PlanAssistant';
 import { Statistics } from './Statistics';
-import type { DayLog, ExerciseLog } from '../../domain/types';
+import type { Check, DayLog, ExerciseLog } from '../../domain/types';
 import { todayISO as todayNow } from '../../domain/dates';
 import { DEFAULT_PLATES } from '../../domain/plates';
 import { PlateInfo } from '../components/Plates';
 import { EXERCISES } from '../../content/exercises';
 import { cls } from '../util';
 
-export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit: () => void; days: Map<string, DayLog>; logs: ExerciseLog[] }) {
+export function More({ profile, days, logs, checks, onBeforeAfter }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; checks: Map<string, Check>; onBeforeAfter: () => void }) {
   const [msg, setMsg] = useState<string>();
   const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik'>('menu');
   const [calcKg, setCalcKg] = useState<number | undefined>(60);
@@ -35,24 +35,9 @@ export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit
   const upd = (p: Partial<Profile>) => db.profile.update('me', p);
 
   async function doExport() {
-    const data = await exportBackup();
-    const name = `projekt-fly-backup-${todayISO()}.json`;
-    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-    const file = new File([blob], name, { type: 'application/json' });
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Projekt FLY Backup' });
-        setMsg('Backup geteilt. Tipp: in „Dateien“ speichern.');
-        return;
-      }
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setMsg('Backup gespeichert.');
+    const r = await shareBackup();
+    if (r === 'shared') setMsg('Backup geteilt. Tipp: in „Dateien“ speichern.');
+    if (r === 'downloaded') setMsg('Backup gespeichert.');
   }
 
   async function doImport(f: File) {
@@ -76,7 +61,7 @@ export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit
   }
 
   if (page === 'assistent') return <PlanAssistant onBack={() => setPage('menu')} />;
-  if (page === 'statistik') return <Statistics profile={profile} days={days} logs={logs} today={todayNow()} onBack={() => setPage('menu')} />;
+  if (page === 'statistik') return <Statistics profile={profile} days={days} logs={logs} checks={checks} today={todayNow()} onBack={() => setPage('menu')} />;
 
   return (
     <div className="page">
@@ -84,7 +69,13 @@ export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit
 
       <button type="button" className="menu-item" onClick={() => setPage('statistik')}>
         <span className="menu-icon">↘</span>
-        <span><b>Statistik</b><span className="muted small"> · Gewicht, Training, Kraft, Schritte, Schlaf</span></span>
+        <span><b>Statistik</b><span className="muted small"> · Gewicht, Maße, Training, Kraft, Schritte, Schlaf</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
+
+      <button type="button" className="menu-item" onClick={onBeforeAfter}>
+        <span className="menu-icon">⇆</span>
+        <span><b>Vorher / Nachher</b><span className="muted small"> · Maße, Fotos, Fitness-Test, Vergleich</span></span>
         <span className="menu-arrow">›</span>
       </button>
 
@@ -100,28 +91,7 @@ export function More({ profile, onEdit, days, logs }: { profile: Profile; onEdit
         <span className="menu-arrow">›</span>
       </button>
 
-      <Card title="Dein Ziel" right={<button type="button" className="chip" onClick={onEdit}>Bearbeiten</button>}>
-        <div className="kv">
-          <span>Start</span><b>{profile.startWeight} kg</b>
-          <span>Ziel</span><b>{profile.goalWeight} kg am {formatDE(profile.goalDate)}</b>
-          <span>Größe / Alter</span><b>{profile.heightCm} cm · {profile.age} Jahre</b>
-          <span>Buchstart</span><b>{formatDE(profile.bookStart)}</b>
-          <span>Woche 1</span><b>ab {formatDE(profile.week1)} · {weeks} Wochen</b>
-          <span>Training</span><b>A {WEEKDAY_SHORT[profile.days.A]} · B {WEEKDAY_SHORT[profile.days.B]} · C {profile.days.C.map((d) => WEEKDAY_SHORT[d]).join('/')}</b>
-          <span>Aufstehen</span><b>{profile.wakeTraining} (Training) · {profile.wakeOther}</b>
-        </div>
-        {profile.why && <blockquote className="why">„{profile.why}“</blockquote>}
-      </Card>
-
-      <Card title="Ernährung pro Tag">
-        <div className="grid2">
-          <NumField label="Kalorien" unit="kcal" value={profile.kcal} onChange={(v) => upd({ kcal: v })} decimal={false} />
-          <NumField label="Eiweiß" unit="g" value={profile.protein} onChange={(v) => upd({ protein: v })} decimal={false} />
-          <NumField label="Fett" unit="g" value={profile.fat} onChange={(v) => upd({ fat: v })} decimal={false} />
-          <NumField label="Kohlenhydrate" unit="g" value={profile.carbs} onChange={(v) => upd({ carbs: v })} decimal={false} />
-        </div>
-        <p className="muted small">Berechnet nach Mifflin-St Jeor × 1,45 − 450 kcal. Eiweiß 1,8 g pro kg Zielgewicht. Du kannst die Werte frei ändern.</p>
-      </Card>
+      <p className="muted small">Deine Angaben (Ziel, Plan, Rhythmus, Ernährung) findest du jetzt unten im Reiter <b>Profil</b>.</p>
 
       <Card title="Scheiben-Rechner">
         <p className="small">Welche Scheiben hat dein Gym? Antippen zum An- und Abwählen.</p>

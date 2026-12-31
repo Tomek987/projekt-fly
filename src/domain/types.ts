@@ -70,6 +70,8 @@ export interface Profile {
   /** verfügbare Hantelscheiben im Gym (kg) */
   plates?: number[];
   createdAt: number;
+  /** Zeitpunkt des letzten Backups (für die Erinnerung) */
+  lastBackupAt?: number;
 }
 
 export interface SetEntry {
@@ -142,3 +144,15 @@ export interface PlanOverride {
   unit: Unit;
   exercises: string[];
 }
+
+// ── Messungen (Vorher / Nachher, Check-ins) ──
+export type CheckKind = 'start' | 'mid' | 'end' | 'monthly' | 'belly';
+export type MeasureKey =
+  | 'weight' | 'chest' | 'arm' | 'waist' | 'belly' | 'hip' | 'thigh'
+  | 'pushups' | 'plank' | 'wallsit' | 'reach' | 'pulse'
+  | 'rBack' | 'rPosture' | 'rEnergy' | 'rSelf';
+
+export type Check = { id: string; kind: CheckKind; date: ISODate; pants?: string; pantsFit?: 'zu eng' | 'knapp' | 'passt' | 'zu weit'; note?: string; updatedAt?: number } & Partial<Record<MeasureKey, number>>;
+
+export type PhotoView = 'front' | 'side' | 'back';
+export interface Photo { key: string; checkId: string; view: PhotoView; date: ISODate; data: string }

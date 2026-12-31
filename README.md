@@ -13,6 +13,9 @@ Läuft komplett offline, alle Daten bleiben nur auf deinem Gerät.
 - Gym-Modus (eine Übung pro Bildschirm), Geräte-Einstellungen pro Übung, Scheiben-Rechner
 - Plan-Assistent (Menü „Mehr“): Wunsch eintippen, Rückfragen beantworten, Plan wird berechnet
 - Statistik (Menü „Mehr“): Gewicht mit Wochenschnitt, Plan-Linie und Prognose, Trainings pro Woche, Kraft pro Übung, Schritte, Schlaf, Aufstehzeit – jeweils auch als Tabelle
+- Profil (eigener Reiter): alle Angaben auf einen Blick, direkt änderbar
+- Vorher / Nachher: Start-, Halbzeit- und End-Messung mit 6 Maßen, Fotos, Fitness-Test, Gefühl und Test-Hose; dazu alle 4 Wochen Maße + Fotos, alle 2 Wochen Bauch
+- Automatische Speicherung mit „✓ Gespeichert“-Anzeige und Backup-Erinnerung nach Bedarf
 - Übungskatalog (65 Übungen) mit eigenem Plan: tauschen, ergänzen, Reihenfolge ändern
 
 ## Für Entwickler

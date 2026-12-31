@@ -9,6 +9,8 @@ import { dayKind, nextUnitAfter, phaseFor, prescribe, totalWeeks, unitForKind, w
 import { hasData } from '../../domain/progression';
 import type { DayLog, Exercise, ExerciseLog, ExerciseSettings, MobilityExercise, PlanOverride, Profile, Unit } from '../../domain/types';
 import { patchDay } from '../../data/db';
+import { dueCheck, hasValues, KIND_PARTS, KIND_TITLE, type CheckSlot } from '../../domain/checkins';
+import type { Check as CheckT } from '../../domain/types';
 import { Card, Check, Modal, NumField, Segments, Sketch, ThemedLogo, TimeField } from '../components/basics';
 import { ExerciseCard, repText } from '../components/ExerciseCard';
 import { cls, fmtThousands } from '../util';
@@ -28,10 +30,10 @@ function isReentry(date: ISODate, days: Map<string, DayLog>): boolean {
 }
 
 export function DayPage({
-  profile, date, setDate, days, logs, today, overrides, settings,
+  profile, date, setDate, days, logs, today, overrides, settings, checks, onOpenCheck,
 }: {
   profile: Profile; date: ISODate; setDate: (d: ISODate) => void; days: Map<string, DayLog>; logs: ExerciseLog[]; today: ISODate;
-  overrides: PlanOverride[]; settings: Map<string, ExerciseSettings>;
+  overrides: PlanOverride[]; settings: Map<string, ExerciseSettings>; checks: Map<string, CheckT>; onOpenCheck: (s: CheckSlot) => void;
 }) {
   const [info, setInfo] = useState<Exercise | MobilityExercise | null>(null);
   const [gym, setGym] = useState(false);
@@ -97,6 +99,8 @@ export function DayPage({
         {phase?.deload && <div className="info red">Deload-Woche: 2 Sätze, ca. 40 % weniger Gewicht. Erholung ist Training.</div>}
         {flags.reentry && unit && <div className="info">Wiedereinstieg nach Krankheit: diese Woche nur 2 Sätze.</div>}
       </header>
+
+      <CheckCard slot={dueCheck(profile, date, checks)} done={(id) => hasValues(checks.get(id))} date={date} onOpen={onOpenCheck} />
 
       {kind === 'OFF' && diffDays(date, profile.bookStart) < 0 && (
         <Card title="Noch vor dem Start">
@@ -297,3 +301,27 @@ function InfoModal({ item, onClose }: { item: Exercise | MobilityExercise | null
 }
 
 export type { Unit };
+
+function CheckCard({ slot, done, date, onOpen }: { slot?: CheckSlot; done: (id: string) => boolean; date: ISODate; onOpen: (s: CheckSlot) => void }) {
+  if (!slot) return null;
+  const isDone = done(slot.id);
+  const parts = KIND_PARTS[slot.kind];
+  const what = parts.bellyOnly
+    ? 'Nur den Bauchumfang messen – dauert 1 Minute.'
+    : parts.fitness
+      ? 'Gewicht, 6 Maße, 3 Fotos, kurzer Fitness-Test und wie du dich fühlst. Dauert etwa 20 Minuten.'
+      : 'Gewicht, 6 Maße und 3 Fotos. Dauert etwa 10 Minuten.';
+  const when = slot.date === date ? 'Heute' : slot.date > date ? `Am ${formatDE(slot.date)}` : `Seit ${formatDE(slot.date)} fällig`;
+  return (
+    <section className={cls('card check-card', isDone && 'done')}>
+      <div className="card-head"><h3>{isDone ? '✓ ' : ''}{KIND_TITLE[slot.kind]}</h3></div>
+      {isDone ? <p className="small">Erledigt – stark! Du kannst die Werte jederzeit ansehen oder ändern.</p> : (
+        <>
+          <p className="small"><b>{when}:</b> {what}</p>
+          {slot.kind === 'start' && <p className="small muted">Am besten vor dem ersten Training, morgens nüchtern. Du brauchst ein Maßband.</p>}
+        </>
+      )}
+      <button type="button" className={isDone ? 'btn-outline' : 'btn-red'} onClick={() => onOpen(slot)}>{isDone ? 'Ansehen' : 'Messung eintragen'}</button>
+    </section>
+  );
+}
