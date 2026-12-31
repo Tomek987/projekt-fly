@@ -69,7 +69,7 @@ export function Help() {
       </Card>
 
       <Card title="Pause-Timer">
-        <p>Tipp auf ⏱ neben einem Satz startet 2 Min. Pause (±15 Sek. möglich). Am Ende piept es – Ton am iPhone einschalten, Lautlos-Schalter aus.</p>
+        <p>Tipp auf ⏱ neben einem Satz startet 75 Sek. Pause (±15 Sek. möglich). Am Ende piept es – Ton am iPhone einschalten, Lautlos-Schalter aus.</p>
       </Card>
 
       <p className="muted small center">Projekt FLY ersetzt keine ärztliche Beratung und stellt keine Diagnosen.</p>

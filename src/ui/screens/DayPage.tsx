@@ -77,7 +77,7 @@ export function DayPage({
       <ExerciseCard
         key={id} ex={ex} base={base} settings={settings.get(id)} plates={profile.plates} unit={unit} date={date} week={week} phase={phase}
         pr={prescribe(ex, phase, flags)} history={logs.filter((l) => l.exerciseId === id)} log={logs.find((l) => l.key === `${date}|${id}`)}
-        pauseSec={120} onShowInfo={setInfo} onSwap={setSwap} variant={variant}
+        pauseSec={75} onShowInfo={setInfo} onSwap={setSwap} variant={variant}
       />
     );
   }
