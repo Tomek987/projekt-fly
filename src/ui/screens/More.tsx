@@ -10,6 +10,7 @@ import { isStandalone } from '../env';
 import { Help } from './Help';
 import { PlanAssistant } from './PlanAssistant';
 import { Statistics } from './Statistics';
+import { BookView } from './BookView';
 import type { Check, DayLog, ExerciseLog } from '../../domain/types';
 import { todayISO as todayNow } from '../../domain/dates';
 import { DEFAULT_PLATES } from '../../domain/plates';
@@ -17,9 +18,9 @@ import { PlateInfo } from '../components/Plates';
 import { EXERCISES } from '../../content/exercises';
 import { cls } from '../util';
 
-export function More({ profile, days, logs, checks, onBeforeAfter }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; checks: Map<string, Check>; onBeforeAfter: () => void }) {
+export function More({ profile, days, logs, checks, today, onBeforeAfter, onOpenDay }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; checks: Map<string, Check>; today: string; onBeforeAfter: () => void; onOpenDay: (d: string) => void }) {
   const [msg, setMsg] = useState<string>();
-  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik'>('menu');
+  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik' | 'buch'>('menu');
   const [calcKg, setCalcKg] = useState<number | undefined>(60);
   const plates = profile.plates ?? DEFAULT_PLATES;
   const [persisted, setPersisted] = useState<boolean>();
@@ -60,12 +61,26 @@ export function More({ profile, days, logs, checks, onBeforeAfter }: { profile: 
     );
   }
 
+  if (page === 'buch') {
+    return (
+      <div>
+        <div className="page back-row"><button type="button" className="chip" onClick={() => setPage('menu')}>‹ Zurück zum Menü</button></div>
+        <BookView profile={profile} days={days} logs={logs} today={today} onOpen={onOpenDay} />
+      </div>
+    );
+  }
   if (page === 'assistent') return <PlanAssistant onBack={() => setPage('menu')} />;
   if (page === 'statistik') return <Statistics profile={profile} days={days} logs={logs} checks={checks} today={todayNow()} onBack={() => setPage('menu')} />;
 
   return (
     <div className="page">
       <h1 className="page-title">Mehr</h1>
+
+      <button type="button" className="menu-item" onClick={() => setPage('buch')}>
+        <span className="menu-icon">▦</span>
+        <span><b>Buch</b><span className="muted small"> · Kalender aller Tage, Tag antippen zum Öffnen</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
 
       <button type="button" className="menu-item" onClick={() => setPage('statistik')}>
         <span className="menu-icon">↘</span>

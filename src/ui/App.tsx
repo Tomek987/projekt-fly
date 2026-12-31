@@ -11,14 +11,13 @@ import { Catalog } from './screens/Catalog';
 import { db } from '../data/db';
 import { ThemedLogo } from './components/basics';
 import { TimerProvider } from './components/Timer';
-import { BookView } from './screens/BookView';
 import { DayPage } from './screens/DayPage';
 import { More } from './screens/More';
 import { Onboarding } from './screens/Onboarding';
 import { cls } from './util';
 import { HomeScreenHint } from './components/HomeScreenHint';
 
-type Tab = 'heute' | 'buch' | 'uebungen' | 'profil' | 'mehr';
+type Tab = 'heute' | 'uebungen' | 'profil' | 'mehr';
 type ProfNav = { page: 'main' | 'vn' | 'check'; slot?: CheckSlot; back?: 'main' | 'vn' | 'day' | 'menu' };
 
 export function App() {
@@ -75,7 +74,6 @@ export function App() {
       <main className="main">
         <div className="hint-wrap"><HomeScreenHint compact /></div>
         {tab === 'heute' && <DayPage profile={profile} date={date} setDate={setDate} days={days} logs={logs} today={today} overrides={overrides} settings={settings} checks={checks} onOpenCheck={(s) => openCheck(s, 'day')} />}
-        {tab === 'buch' && <BookView profile={profile} days={days} logs={logs} today={today} onOpen={(d) => { setDate(d); setTab('heute'); }} />}
         {tab === 'uebungen' && <Catalog overrides={overrides} settings={settings} />}
         {tab === 'profil' && (
           <ProfileTab
@@ -84,10 +82,10 @@ export function App() {
             leave={(back) => { setNav({ page: 'main' }); if (back === 'day') setTab('heute'); if (back === 'menu') setTab('mehr'); }}
           />
         )}
-        {tab === 'mehr' && <More profile={profile} days={days} logs={logs} checks={checks} onBeforeAfter={() => openVN('menu')} />}
+        {tab === 'mehr' && <More profile={profile} days={days} logs={logs} checks={checks} today={today} onBeforeAfter={() => openVN('menu')} onOpenDay={(d) => { setDate(d); setTab('heute'); }} />}
       </main>
       <nav className="tabbar">
-        {([['heute', 'Heute', '◉'], ['buch', 'Buch', '▦'], ['uebungen', 'Übungen', '⚲'], ['profil', 'Profil', PERSON], ['mehr', 'Mehr', '≡']] as [Tab, string, React.ReactNode][]).map(([k, l, i]) => (
+        {([['heute', 'Heute', '◉'], ['uebungen', 'Übungen', '⚲'], ['profil', 'Profil', PERSON], ['mehr', 'Mehr', '≡']] as [Tab, string, React.ReactNode][]).map(([k, l, i]) => (
           <button key={k} type="button" className={cls('tab', tab === k && 'on')} onClick={() => { if (k === 'heute' && tab === 'heute') setDate(today); if (k === 'profil') setNav({ page: 'main' }); setTab(k); }}>
             <span className="tab-icon">{i}</span>
             <span>{l}</span>
