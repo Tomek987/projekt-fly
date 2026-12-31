@@ -13,6 +13,7 @@ import { dueCheck, hasValues, KIND_PARTS, KIND_TITLE, type CheckSlot } from '../
 import type { Check as CheckT } from '../../domain/types';
 import { Card, Check, Modal, NumField, Segments, Sketch, ThemedLogo, TimeField } from '../components/basics';
 import { MuscleMap } from '../components/MuscleMap';
+import { HealthImport } from '../components/HealthImport';
 import { MUSCLE_USE } from '../../content/muscles';
 import { ExerciseCard, repText } from '../components/ExerciseCard';
 import { cls, fmtThousands } from '../util';
@@ -212,6 +213,7 @@ export function DayPage({
 
       {kind !== 'OFF' && (
         <Card title="Tages-Tracking">
+          <HealthImport date={date} today={today} day={day} onApply={patch} />
           <div className="grid2">
             <TimeField label="Aufgestanden um" hint={wakeTarget ? `Ziel ${wakeTarget}` : undefined} value={day.wokeAt} onChange={(v) => patch({ wokeAt: v })} />
             <NumField label="Gewicht morgens" unit="kg" value={day.weight} onChange={(v) => patch({ weight: v })} />

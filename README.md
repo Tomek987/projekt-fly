@@ -12,6 +12,7 @@ Läuft komplett offline, alle Daten bleiben nur auf deinem Gerät.
   Ruhetag mit Morgen-Mobility und Tracking; Buch-Ansicht zum Blättern
 - Gym-Modus (eine Übung pro Bildschirm), Geräte-Einstellungen pro Übung, Scheiben-Rechner
 - Plan-Assistent (Menü „Mehr“): Wunsch eintippen, Rückfragen beantworten, Plan wird berechnet
+- Werte aus Apple Health (auch Yazio): iPhone-Kurzbefehl kopiert sie, „Aus Health einfügen“ übernimmt sie nach Vorschau
 - Übungsbilder: Figur mit den trainierten Muskeln in Rot, dazu eine Muskel-Karte (vorne/hinten) im Info-Fenster jeder Übung
 - Statistik (Menü „Mehr“): Gewicht mit Wochenschnitt, Plan-Linie und Prognose, Trainings pro Woche, Kraft pro Übung, Schritte, Schlaf, Aufstehzeit – jeweils auch als Tabelle
 - Profil (eigener Reiter): alle Angaben auf einen Blick, direkt änderbar

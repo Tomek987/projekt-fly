@@ -8,6 +8,7 @@ import { Card, NumField } from '../components/basics';
 import { HomeScreenHint } from '../components/HomeScreenHint';
 import { isStandalone } from '../env';
 import { Help } from './Help';
+import { HealthGuide } from './HealthGuide';
 import { PlanAssistant } from './PlanAssistant';
 import { Statistics } from './Statistics';
 import { BookView } from './BookView';
@@ -20,7 +21,7 @@ import { cls } from '../util';
 
 export function More({ profile, days, logs, checks, today, onBeforeAfter, onOpenDay }: { profile: Profile; days: Map<string, DayLog>; logs: ExerciseLog[]; checks: Map<string, Check>; today: string; onBeforeAfter: () => void; onOpenDay: (d: string) => void }) {
   const [msg, setMsg] = useState<string>();
-  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik' | 'buch'>('menu');
+  const [page, setPage] = useState<'menu' | 'hilfe' | 'assistent' | 'statistik' | 'buch' | 'health'>('menu');
   const [calcKg, setCalcKg] = useState<number | undefined>(60);
   const plates = profile.plates ?? DEFAULT_PLATES;
   const [persisted, setPersisted] = useState<boolean>();
@@ -61,6 +62,15 @@ export function More({ profile, days, logs, checks, today, onBeforeAfter, onOpen
     );
   }
 
+  if (page === 'health') {
+    return (
+      <div>
+        <div className="page back-row"><button type="button" className="chip" onClick={() => setPage('menu')}>‹ Zurück zum Menü</button></div>
+        <div className="page"><h1 className="page-title">Werte aus Health</h1><HealthGuide /></div>
+      </div>
+    );
+  }
+
   if (page === 'buch') {
     return (
       <div>
@@ -97,6 +107,12 @@ export function More({ profile, days, logs, checks, today, onBeforeAfter, onOpen
       <button type="button" className="menu-item" onClick={() => setPage('assistent')}>
         <span className="menu-icon">✦</span>
         <span><b>Plan-Assistent</b><span className="muted small"> · sag, was du willst – die App baut deinen Plan</span></span>
+        <span className="menu-arrow">›</span>
+      </button>
+
+      <button type="button" className="menu-item" onClick={() => setPage('health')}>
+        <span className="menu-icon">❤</span>
+        <span><b>Werte aus Health</b><span className="muted small"> · Kurzbefehl für Gewicht, Schritte, Schlaf, Yazio</span></span>
         <span className="menu-arrow">›</span>
       </button>
 

@@ -534,3 +534,13 @@ body.no-scroll .timer-bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .muscle-map figcaption { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
 .muscle-map figcaption span { display: inline-flex; align-items: center; gap: 5px; }
 .muscle-map figcaption i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+/* Health-Import */
+.health-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.health-btn { flex: 1; margin: 0; }
+.health-list { display: grid; gap: 4px; margin: 6px 0 10px; }
+.health-guide p { line-height: 1.45; }
+.hg-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
+.hg-step { display: grid; grid-template-columns: 26px 1fr; gap: 8px; line-height: 1.45; font-size: 15px; }
+.hg-n { width: 24px; height: 24px; border-radius: 50%; background: var(--red, #d63a24); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
+.hg-pre { background: var(--red-soft); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 14px; white-space: pre-wrap; }
