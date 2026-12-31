@@ -102,13 +102,13 @@ export const UNIT_PLAN: Record<Unit, { title: string; exercises: string[] }> = {
   C: { title: 'Ganzkörper, zweiter Po-Tag', exercises: ['kreuzheben', 'bulgarian', 'klimmzug-maschine', 'brustpresse', 'reverse-fly', 'hyperextension'] },
 };
 
-export const WARMUP = [
-  { id: 'stepper', text: '3 Min. Stepper locker' },
-  { id: 'huefte', text: 'Hüfte dehnen im Halbknien, 2 × 30 Sek. pro Seite, Po anspannen' },
-  { id: 'openbook', text: 'Buch öffnen (Open Book), 8 pro Seite' },
-  { id: 'bruecke', text: 'Po-Brücke, 15 ×' },
-  { id: 'band', text: 'Band auseinanderziehen (Band Pull-Apart), 15 ×' },
-  { id: 'aufwaermsatz', text: '1–2 leichte Aufwärmsätze der ersten Übung' },
+export const WARMUP: MobilityExercise[] = [
+  { id: 'stepper', name: 'Stepper', gymName: 'Stair Climber', dose: '3 Min. locker', description: 'Locker steigen, Hände nur leicht an den Griffen. Du sollst warm werden, nicht außer Atem sein.', sketch: 'stepper' },
+  { id: 'huefte', name: 'Hüfte dehnen', gymName: 'Hip Flexor Stretch', dose: '2 × 30 Sek./Seite', description: 'Ein Knie am Boden. Po fest anspannen, Hüfte leicht nach vorn schieben. Oberkörper bleibt aufrecht.', sketch: 'hueftbeuger' },
+  { id: 'openbook', name: 'Buch öffnen', gymName: 'Open Book', dose: '8/Seite', description: 'Seitlage, Knie angewinkelt. Oberen Arm in großem Bogen nach hinten öffnen, Blick folgt der Hand.', sketch: 'openbook' },
+  { id: 'bruecke', name: 'Po-Brücke', gymName: 'Glute Bridge', dose: '15 ×', description: 'Rückenlage, Füße aufgestellt. Po anspannen, Hüfte hochdrücken, kurz halten, langsam ablassen.', sketch: 'bruecke' },
+  { id: 'band', name: 'Band auseinanderziehen', gymName: 'Band Pull-Apart', dose: '15 ×', description: 'Gummiband vor der Brust mit gestreckten Armen halten. Auseinanderziehen, bis es die Brust berührt, Schulterblätter zusammen. Langsam zurück.', sketch: 'band' },
+  { id: 'aufwaermsatz', name: 'Aufwärmsätze', gymName: 'Warm-up Sets', dose: '1–2 Sätze', description: 'Die erste Übung des Tages 1–2 Mal ganz leicht machen: etwa die Hälfte vom Arbeitsgewicht, 8–10 Wiederholungen.', sketch: 'hipthrust' },
 ];
 
 export const MOBILITY: MobilityExercise[] = [

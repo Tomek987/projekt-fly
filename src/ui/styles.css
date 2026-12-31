@@ -526,3 +526,4 @@ body.no-scroll .timer-bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .check-row .cr-date { color: var(--muted); font-variant-numeric: tabular-nums; }
 .check-row.done .cr-state { font-weight: 900; }
 .check-row.missed .cr-state { color: var(--red); font-weight: 700; font-size: 13px; }
+.next-kg { margin-top: 4px; font-size: 15px; color: var(--text); }

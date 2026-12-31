@@ -193,3 +193,40 @@ it('Prinzip: Ziehen zu Drücken = 2 : 1, Po 3× pro Woche', () => {
   for (const u of Object.values(UNIT_PLAN)) expect(u.exercises.some((id) => EXERCISES[id].pattern === 'po')).toBe(true);
   expect(addDays('2027-01-01', 3)).toBe('2027-01-04');
 });
+
+describe('2-für-2-Regel: 2× ↑ in Folge → Sprung in Prozent', async () => {
+  const { suggestToday, jumpFor } = await import('./progression');
+  const { EXERCISES } = await import('../content/exercises');
+  const L = (date: string, id: string, kg: number, decision?: 'up' | 'same' | 'down', extra: Partial<import('./types').ExerciseLog> = {}): import('./types').ExerciseLog =>
+    ({ key: date + id, date, exerciseId: id, unit: 'A', week: 1, deload: false, sets: [{ kg, reps: 12 }], decision, ...extra });
+  it('1× ↑ → eine kleine Stufe', () => {
+    const s = suggestToday(EXERCISES.beinpresse, [L('2027-01-05', 'beinpresse', 100, 'up')], '2027-01-12', false);
+    expect(s.kg).toBe(105);
+  });
+  it('2× ↑ Beine → +10 %', () => {
+    const h = [L('2027-01-05', 'beinpresse', 100, 'up'), L('2027-01-12', 'beinpresse', 105, 'up')];
+    const s = suggestToday(EXERCISES.beinpresse, h, '2027-01-19', false);
+    expect(s.kg).toBe(115); // 105 + 10,5 → auf 5er-Stufe gerundet = 10
+    expect(s.note).toContain('+10 %');
+  });
+  it('2× ↑ Oberkörper → +5 %, mindestens eine Stufe', () => {
+    const h = [L('2027-01-05', 'latzug', 40, 'up'), L('2027-01-12', 'latzug', 42.5, 'up')];
+    expect(suggestToday(EXERCISES.latzug, h, '2027-01-19', false).kg).toBe(45); // 5 % von 42,5 = 2,1 → 2,5
+    const big = [L('2027-01-05', 'latzug', 80, 'up'), L('2027-01-12', 'latzug', 80, 'up')];
+    expect(suggestToday(EXERCISES.latzug, big, '2027-01-19', false).kg).toBe(85); // 5 % von 80 = 4 → auf 2,5er-Stufe gerundet = 5
+  });
+  it('kein Sprung bei Reserve 0, bei 3× ↑ nur eine Stufe, Deload zählt nicht mit', () => {
+    const r0 = [L('2027-01-05', 'beinpresse', 100, 'up'), L('2027-01-12', 'beinpresse', 105, 'up', { rir: 0 })];
+    expect(suggestToday(EXERCISES.beinpresse, r0, '2027-01-19', false).kg).toBe(110);
+    const three = [L('2027-01-05', 'beinpresse', 100, 'up'), L('2027-01-12', 'beinpresse', 105, 'up'), L('2027-01-19', 'beinpresse', 115, 'up')];
+    expect(suggestToday(EXERCISES.beinpresse, three, '2027-01-26', false).kg).toBe(120);
+    const withDeload = [L('2027-01-05', 'beinpresse', 100, 'up'), L('2027-01-12', 'beinpresse', 60, 'same', { deload: true }), L('2027-01-19', 'beinpresse', 105, 'up')];
+    expect(suggestToday(EXERCISES.beinpresse, withDeload, '2027-01-26', false).kg).toBe(115);
+  });
+  it('Unterstützung: Sprung nach unten', () => {
+    const h = [L('2027-01-05', 'klimmzug-maschine', 40, 'up'), L('2027-01-12', 'klimmzug-maschine', 37.5, 'up')];
+    const s = suggestToday(EXERCISES['klimmzug-maschine'], h, '2027-01-19', false);
+    expect(s.kg).toBe(35);
+    expect(jumpFor(EXERCISES['klimmzug-maschine'], [...h].reverse(), 2.5)).toBeUndefined();
+  });
+});

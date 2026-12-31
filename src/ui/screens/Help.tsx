@@ -21,6 +21,7 @@ export function Help() {
           <li><b>→</b> Im Zielbereich → gleiches Gewicht, mehr Wiederholungen versuchen.</li>
           <li><b>↓</b> Unter der unteren Zahl oder Technik nicht sauber → weniger Gewicht.</li>
         </ul>
+        <p><b>2× ↑ in Folge</b> (und Reserve nicht 0): Beim nächsten Mal springt das Gewicht stärker – Beine & Po <b>+10 %</b>, Oberkörper, Arme und Rumpf <b>+5 %</b> (auf die Stufe gerundet). Bei nur einem ↑ gibt es eine kleine Stufe (2,5 oder 5 kg).</p>
         <p>Die App schlägt den Pfeil vor (rot umrandet). Ein Tipp auf einen anderen Pfeil überschreibt den Vorschlag. Beim nächsten Mal steht das neue Gewicht schon da – „Übernehmen“ trägt es ein.</p>
       </Card>
 
@@ -45,8 +46,8 @@ export function Help() {
       <Card title="Sonderfälle">
         <ul className="plain">
           <li><b>Training verpasst:</b> fällt aus, wird nicht nachgeholt. „Letztes Mal“ zeigt die letzte gemachte Einheit.</li>
-          <li><b>Krank:</b> pausieren, danach eine Woche mit 2 Sätzen.</li>
-          <li><b>Schlecht geschlafen:</b> trotzdem trainieren, Ziel-Reserve 3.</li>
+          <li><b>Krank:</b> pausieren. Danach die erste Woche ruhig angehen: weniger Sätze, mehr Reserve.</li>
+          <li><b>Schlecht geschlafen:</b> trotzdem trainieren, aber mehr Reserve lassen (3).</li>
           <li><b>Schmerz:</b> Übung markieren, auslassen oder tauschen, ggf. ärztlich abklären.</li>
         </ul>
       </Card>

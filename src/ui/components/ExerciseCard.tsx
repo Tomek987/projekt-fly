@@ -64,6 +64,12 @@ export function ExerciseCard({
   }
 
   const current = log?.decision ?? log?.suggested;
+  // Vorschau: Mit welchem Gewicht geht es nächstes Mal weiter?
+  const preview = useMemo(() => {
+    if (!log || !withKg || phase.deload || !log.sets.some((x) => x.reps !== undefined)) return undefined;
+    const h = [...history.filter((l) => l.key !== log.key), log];
+    return suggestToday(ex, h, '9999-12-31', false);
+  }, [log, history, ex, withKg, phase.deload]);
 
   return (
     <article className={cls('ex-card', variant === 'gym' && 'gym-card')}>
@@ -172,6 +178,7 @@ export function ExerciseCard({
         <div className="decision-note">
           {ARROW[current]} {ARROW_TEXT[current]}
           {log?.decision && log.decision !== log.suggested ? ' (von dir gewählt)' : ' (Vorschlag)'}
+          {preview?.kg !== undefined && <div className="next-kg">Nächstes Mal: <b>{fmt(preview.kg)} kg</b>{preview.note.startsWith('2×') && <> · <b className="red-text">{preview.note}</b></>}</div>}
         </div>
       )}
 

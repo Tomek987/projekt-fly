@@ -88,7 +88,13 @@ export function suggestToday(ex: Exercise, history: ExerciseLog[], date: string,
   const dir = ex.mode === 'assisted' ? -1 : 1;
   let kg = w;
   let note = 'Gleiches Gewicht – versuch mehr Wiederholungen.';
-  if (decision === 'up') {
+  const jump = decision === 'up' ? jumpFor(ex, past.filter((l) => !l.deload), w) : undefined;
+  if (jump) {
+    kg = Math.max(0, w + dir * jump.kg);
+    note = ex.mode === 'assisted'
+      ? `2× ↑ in Folge: ${jump.pct} % weniger Unterstützung (−${fmt(jump.kg)} kg).`
+      : `2× ↑ in Folge: +${jump.pct} % (+${fmt(jump.kg)} kg).`;
+  } else if (decision === 'up') {
     kg = Math.max(0, w + dir * step);
     note = ex.mode === 'assisted' ? `Weniger Unterstützung: −${fmt(step)} kg.` : `Mehr Gewicht: +${fmt(step)} kg.`;
   } else if (decision === 'down') {
@@ -96,6 +102,40 @@ export function suggestToday(ex: Exercise, history: ExerciseLog[], date: string,
     note = ex.mode === 'assisted' ? `Mehr Unterstützung: +${fmt(step)} kg.` : `Etwas leichter: −${fmt(step)} kg.`;
   }
   return { kg, decision, note, basedOn: base };
+}
+
+/** Steigerung in Prozent nach der 2-für-2-Regel: Beine & Po +10 %, alles andere +5 %. */
+export const JUMP_PCT = { lower: 10, upper: 5 } as const;
+
+export function jumpPct(ex: Pick<Exercise, 'pattern'>): number {
+  return ex.pattern === 'po' || ex.pattern === 'beine' ? JUMP_PCT.lower : JUMP_PCT.upper;
+}
+
+/** Wie oft in Folge zuletzt ↑ (normale Einheiten, neueste zuerst). */
+export function upStreak(normalPastNewestFirst: ExerciseLog[]): number {
+  let n = 0;
+  for (const l of normalPastNewestFirst) {
+    if (effectiveDecision(l) === 'up') n++;
+    else break;
+  }
+  return n;
+}
+
+/**
+ * 2-für-2-Regel: Zweimal in Folge ↑ (und beim letzten Mal nicht bis zum Anschlag, also Reserve nicht 0)
+ * → größerer Sprung in Prozent statt einer kleinen Stufe. Danach zählt es neu (bei 4× ↑ wieder ein Sprung).
+ * Der Sprung ist mindestens eine Stufe und wird auf die Stufe gerundet.
+ */
+export function jumpFor(ex: Exercise, normalPastNewestFirst: ExerciseLog[], w: number): { pct: number; kg: number } | undefined {
+  if (ex.mode === 'bodyweight') return undefined;
+  const streak = upStreak(normalPastNewestFirst);
+  if (streak < 2 || streak % 2 !== 0) return undefined;
+  if (normalPastNewestFirst[0]?.rir === 0) return undefined;
+  const step = ex.step || 2.5;
+  const pct = jumpPct(ex);
+  const kg = Math.max(step, roundTo((w * pct) / 100, step));
+  if (ex.mode === 'assisted' && kg >= w) return undefined;
+  return { pct, kg };
 }
 
 export function fmt(n: number | undefined): string {

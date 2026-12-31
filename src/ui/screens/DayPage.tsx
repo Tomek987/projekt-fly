@@ -133,26 +133,35 @@ export function DayPage({
 
       {unit && phase && (
         <>
-          <Card title="Wie geht's dir heute?">
-            <div className="flag-row">
-              <Check checked={!!day.badSleep} onChange={(v) => patch({ badSleep: v })}>Schlecht geschlafen</Check>
-              <Check checked={!!day.sick} onChange={(v) => patch({ sick: v })}>Krank</Check>
-            </div>
-            {day.badSleep && <p className="hint">Trotzdem trainieren – aber mit Ziel-Reserve 3 (3 Wdh. im Tank lassen).</p>}
-            {day.sick && <p className="hint">Heute pausieren. Wenn du wieder fit bist, steigst du eine Woche mit 2 Sätzen ein.</p>}
-            {cFlexible && (
-              <button type="button" className="btn-outline" onClick={() => patch({ skipC: true })}>
-                Heute Ruhetag – Einheit C an einem anderen Tag
-              </button>
-            )}
-          </Card>
+          {cFlexible && (
+            <button type="button" className="btn-outline" onClick={() => patch({ skipC: true })}>
+              Heute Ruhetag – Einheit C an einem anderen Tag
+            </button>
+          )}
 
           {!day.sick && (
             <>
               <Card title="1 · Aufwärmen (10 Min.)">
-                {WARMUP.map((w) => (
-                  <Check key={w.id} checked={!!day.warmup?.[w.id]} onChange={(v) => patch({ warmup: { ...day.warmup, [w.id]: v } })}>{w.text}</Check>
-                ))}
+                {WARMUP.map((w0) => {
+                  // Aufwärmsätze: Zeichnung der ersten Übung des Tages
+                  const first = dayIds[0] ? EXERCISES[dayIds[0]] : undefined;
+                  const w = w0.id === 'aufwaermsatz' && first ? { ...w0, sketch: first.sketch, description: `${first.name}: ${w0.description}` } : w0;
+                  const done = !!day.warmup?.[w.id];
+                  return (
+                    <div key={w.id} className={cls('mob', done && 'done')}>
+                      <Sketch name={w.sketch} size={72} onClick={() => setInfo(w)} alt={`${w.name} – Details`} />
+                      <div className="mob-text">
+                        <div className="mob-name">{w.name} <span className="dose">{w.dose}</span></div>
+                        <div className="gym">{w.gymName}</div>
+                        <div className="mob-desc">{w.description}</div>
+                      </div>
+                      <label className={cls('mob-check', done && 'on')}>
+                        <input type="checkbox" checked={done} onChange={(e) => patch({ warmup: { ...day.warmup, [w.id]: e.target.checked } })} />
+                        <span>{done ? '✓' : ''}</span>
+                      </label>
+                    </div>
+                  );
+                })}
               </Card>
 
               <h2 className="section-title">2 · Krafttraining</h2>
